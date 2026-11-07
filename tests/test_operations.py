@@ -135,6 +135,66 @@ def test_writable_store_still_rejects_a_filesystem_read_only_database(tmp_path: 
         path.chmod(0o600)
 
 
+@pytest.mark.parametrize("mode", ["default", "require_existing", "read_only", "snapshot"])
+@pytest.mark.parametrize("open_original", [False, True])
+def test_hard_linked_database_paths_are_rejected_before_sqlite_opens(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, mode: str, open_original: bool
+) -> None:
+    source, alias = tmp_path / "source.db", tmp_path / "alias.db"
+    with MemoryStore(source, namespace="orders"):
+        pass
+    before = source.read_bytes()
+    os.link(source, alias)
+    path = source if open_original else alias
+
+    def unexpected_open(*args, **kwargs):
+        raise AssertionError("An aliased database must not reach SQLite.")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(sqlite3, "connect", unexpected_open)
+        expected = SnapshotUsageError if mode == "snapshot" else StoreUsageError
+        with pytest.raises(expected, match="hard-link"):
+            if mode == "snapshot":
+                snapshot_database(path, tmp_path / "capture.db")
+            else:
+                MemoryStore(
+                    path,
+                    namespace="orders",
+                    require_existing=mode == "require_existing",
+                    read_only=mode == "read_only",
+                )
+    assert source.read_bytes() == before
+    for candidate in (source, alias):
+        assert not Path(f"{candidate}-wal").exists()
+        assert not Path(f"{candidate}-shm").exists()
+    assert not list(tmp_path.glob(".revisyn-provision-*"))
+
+
+def test_symlink_paths_resolve_to_the_single_authoritative_database(tmp_path: Path) -> None:
+    source, alias = tmp_path / "source.db", tmp_path / "symlink.db"
+    with MemoryStore(source, namespace="orders") as store:
+        original = store.observe("owner", "A", source="catalog").memory
+    alias.symlink_to(source)
+    with MemoryStore(alias, namespace="orders", require_existing=True) as store:
+        assert store.recall("owner") == original
+    with MemoryStore(alias, namespace="orders", read_only=True) as reader:
+        assert reader.recall("owner") == original
+    assert alias.is_symlink()
+    assert source.stat().st_nlink == 1
+
+
+def test_cli_rejects_aliases_without_a_supported_report_or_traceback(tmp_path: Path) -> None:
+    source, alias = tmp_path / "source.db", tmp_path / "alias.db"
+    with MemoryStore(source, namespace="orders"):
+        pass
+    os.link(source, alias)
+    result = cli("status", str(alias), "--namespace", "orders")
+    assert result.returncode == 1
+    assert result.stdout == ""
+    assert "hard-link" in result.stderr
+    assert "Traceback" not in result.stderr
+
+
 def test_read_only_recall_is_fresh_and_all_mutations_are_rejected(tmp_path: Path) -> None:
     path = tmp_path / "memory ?#.db"
     with MemoryStore(path, namespace="orders") as writer:

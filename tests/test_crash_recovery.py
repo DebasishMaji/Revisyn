@@ -1,9 +1,11 @@
+import os
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
-from revisyn import MemoryStore, State, UnsupportedMemory
+from revisyn import MemoryStore, State, StoreUsageError, UnsupportedMemory
 
 
 @pytest.mark.parametrize("crash_point", ["during_cascade", "after_commit"])
@@ -56,3 +58,46 @@ os._exit(24)
             assert len(recovered.memories(include_history=True)) == 4
             with pytest.raises(UnsupportedMemory):
                 recovered.recall("final")
+
+
+def test_hard_link_rejection_preserves_the_committed_wal_invalidation(tmp_path):
+    source, alias = tmp_path / "memory.sqlite3", tmp_path / "alias.sqlite3"
+    with MemoryStore(source, namespace="crash") as store:
+        owner = store.observe("owner", "A", source="catalog/1").memory
+        plan = store.derive(
+            "plan", "private plan A", supports=((owner.ref,),), rule="plan/1"
+        ).memory
+    script = """
+import os
+import sys
+from revisyn import MemoryStore
+
+store = MemoryStore(sys.argv[1], namespace="crash", require_existing=True)
+owner = store.recall("owner")
+store.observe("owner", "B", source="catalog/2", replaces=owner.ref)
+os._exit(24)
+"""
+    process = subprocess.run(
+        [sys.executable, "-c", script, str(source)],
+        capture_output=True,
+        text=True,
+        timeout=10,
+        check=False,
+    )
+    assert process.returncode == 24, process.stderr
+    wal = Path(f"{source}-wal")
+    before = wal.read_bytes()
+    assert before
+    os.link(source, alias)
+    with pytest.raises(StoreUsageError, match="hard-link"):
+        MemoryStore(alias, namespace="crash", read_only=True)
+    with pytest.raises(StoreUsageError, match="hard-link"):
+        MemoryStore(source, namespace="crash", require_existing=True)
+    assert wal.read_bytes() == before
+    alias.unlink()
+
+    with MemoryStore(source, namespace="crash", read_only=True) as recovered:
+        assert recovered.recall("owner").content == "B"
+        assert recovered.get(plan.ref).state is State.INVALIDATED
+        with pytest.raises(UnsupportedMemory):
+            recovered.recall("plan")

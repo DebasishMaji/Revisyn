@@ -47,8 +47,19 @@ the same trusted local SQLite file; writes remain serialized through
 coordination. Do not use network shares, synchronize live files with file-sync
 tools, swap files under open connections, or mutate tables outside the SDK.
 Do not alias live SQLite files with hard links; their WAL paths can differ.
-Capture rejects hard-linked sources and conservatively reserves case-folded
-source/sidecar destinations on both case-sensitive and case-insensitive filesystems.
+`MemoryStore` rejects multiply-linked database files with `StoreUsageError` before
+SQLite opens them, in writable, `require_existing`, and read-only modes. Capture
+rejects such sources with `SnapshotUsageError` before reading them. Both the
+original name and its alias are refused: link count cannot identify the filename
+owning the authoritative WAL. Inspection archives also require an unaliased
+database file. Normal symlinks are resolved to their target and remain supported.
+
+The check covers current link count, not a database's history, missing or
+misnamed WAL files, or aliases created after opening. Do not blindly remove
+links or sidecars to make the check pass. Stop affected workers, preserve the
+files, and establish the authoritative database/WAL pair before reopening.
+No automatic repair or filename selection is performed. Capture also reserves
+case-folded source/sidecar destinations on case-sensitive and case-insensitive filesystems.
 
 ## Read-only access and bounded operator pages
 

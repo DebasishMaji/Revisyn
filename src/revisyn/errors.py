@@ -43,7 +43,7 @@ class ReadOnlyStore(RevisynError):
 
 
 class StoreUsageError(RevisynError):
-    """A connection was used outside its owning process or thread."""
+    """A store was opened or used outside its storage or ownership contract."""
 
 
 class SnapshotUsageError(RevisynError):

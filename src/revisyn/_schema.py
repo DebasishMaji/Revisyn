@@ -1,6 +1,8 @@
 import sqlite3
+import stat
+from pathlib import Path
 
-from .errors import SchemaError, SnapshotUsageError
+from .errors import SchemaError, SnapshotUsageError, StoreUsageError
 from .snapshot import (
     SNAPSHOT_APPLICATION_ID,
     SNAPSHOT_VERSION,
@@ -10,6 +12,16 @@ from .snapshot import (
 
 APPLICATION_ID = 0x5256594E
 VERSION = 1
+
+
+def check_database_path(path: Path) -> None:
+    try:
+        metadata = path.stat()
+    except FileNotFoundError as exc:
+        raise sqlite3.OperationalError(f"unable to open database file: {path}") from exc
+    if stat.S_ISREG(metadata.st_mode) and metadata.st_nlink > 1:
+        raise StoreUsageError(f"SQLite database files must not have hard-link aliases: {path}")
+
 
 STATEMENTS = (
     """

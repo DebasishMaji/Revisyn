@@ -101,6 +101,7 @@ class MemoryStore:
         database_path = self.path.resolve()
         if not read_only:
             _provision(database_path, require_existing=require_existing)
+        _schema.check_database_path(database_path)
         with ExitStack() as setup:
             mode = "ro" if read_only else "rw"
             self._connection = sqlite3.connect(

@@ -15,7 +15,7 @@ from pathlib import Path
 from time import monotonic
 from uuid import uuid4
 
-from .errors import SchemaError, SnapshotUsageError
+from .errors import SchemaError, SnapshotUsageError, StoreUsageError
 from .models import JSONValue
 
 SNAPSHOT_APPLICATION_ID = 0x52565953
@@ -208,10 +208,14 @@ def snapshot_database(
     source: str | Path, destination: str | Path, *, timeout_seconds: float = 30.0
 ) -> DatabaseSnapshot:
     """Capture all namespaces and raw content without opening a writable store."""
-    from ._schema import read_format
+    from ._schema import check_database_path, read_format
 
     deadline_for(timeout_seconds)
     path = Path(source).resolve()
+    try:
+        check_database_path(path)
+    except StoreUsageError as exc:
+        raise SnapshotUsageError(str(exc)) from exc
     with closing(sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True, isolation_level=None)) as db:
         db.execute("PRAGMA query_only = ON")
         db.execute("BEGIN")
