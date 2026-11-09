@@ -31,6 +31,7 @@ jobs:
       - run: uv run --locked --extra langgraph mypy
       - run: uv run --locked --extra langgraph pytest
       - run: uv run --locked --extra langgraph python examples/memory_retraction.py
+      - run: uv run --locked --extra langgraph python examples/rule_versions.py
       - run: uv run --locked --extra langgraph python examples/langgraph_memory.py
       - run: uv build
       - name: Exercise the installed wheel outside the checkout
@@ -45,6 +46,7 @@ jobs:
           "$RUNNER_TEMP/revisyn-wheel/bin/python" \
             "$GITHUB_WORKSPACE/examples/memory_retraction.py" \
             --directory "$RUNNER_TEMP/revisyn-demo"
+          "$RUNNER_TEMP/revisyn-wheel/bin/python" "$GITHUB_WORKSPACE/examples/rule_versions.py"
           "$RUNNER_TEMP/revisyn-wheel/bin/revisyn" status "$RUNNER_TEMP/revisyn-demo/memory.sqlite3" \
             --namespace orders
           "$RUNNER_TEMP/revisyn-wheel/bin/revisyn" snapshot "$RUNNER_TEMP/revisyn-demo/memory.sqlite3" \
