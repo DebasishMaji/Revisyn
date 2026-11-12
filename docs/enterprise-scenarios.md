@@ -57,3 +57,36 @@ rejects invented, duplicate, superseded, and withdrawn citations before releasin
 a draft. Neither authenticates source truth or proves that a model's answer
 follows from its citations.
 
+## 2. A complete graph can still contain an incorrect derivation
+
+A rule label is not an executable proof checker. The application must validate
+the calculation or reasoning before storing its output.
+
+```python
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from revisyn import MemoryStore
+
+with TemporaryDirectory() as directory:
+    with MemoryStore(Path(directory) / "memory.db", namespace="release-review") as store:
+        measurement = store.observe("latency-ms", 180, source="synthetic-probe/1").memory
+        configuration = store.observe("latency-limit-ms", 150, source="reviewed-rule/1").memory
+        incorrectly_derived = store.derive(
+            "recommendation",
+            "proceed",
+            supports=((measurement.ref, configuration.ref),),
+            rule="threshold-check/1",
+        ).memory
+        actual_decision = "hold" if measurement.content > configuration.content else "proceed"
+        assert actual_decision == "hold"
+        assert store.recall("recommendation").ref == incorrectly_derived.ref
+        assert incorrectly_derived.content != actual_decision
+```
+
+All required inputs are declared here; the deliberately wrong output still
+passes graph support. Test a real derivation against an independent application
+oracle, not only `state == supported`. The executable
+[rule-version example](../examples/rule_versions.py) shows the complementary
+failure caused by omitting the configuration entirely.
+
