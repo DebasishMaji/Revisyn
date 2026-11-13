@@ -90,3 +90,46 @@ oracle, not only `state == supported`. The executable
 [rule-version example](../examples/rule_versions.py) shows the complementary
 failure caused by omitting the configuration entirely.
 
+## 3. Identical content is not continuity of evidence
+
+A replacement may carry identical text but a different source revision,
+review status, or observation event. Old proofs remain tied to the old reference.
+If source-event deduplication is appropriate, decide it before replacement;
+content equality alone is not the engine's deduplication policy.
+
+```python
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from revisyn import MemoryStore, RevisionConflict, UnsupportedMemory
+
+with TemporaryDirectory() as directory:
+    with MemoryStore(Path(directory) / "memory.db", namespace="release-review") as store:
+        owner = store.observe("owner", "team-a", source="catalog/1").memory
+        route = store.derive(
+            "route", "team-a-approval", supports=((owner.ref,),), rule="route/1"
+        ).memory
+        replacement = store.observe(
+            "owner", owner.content, source="catalog/2", replaces=owner.ref
+        ).memory
+        assert replacement.content == owner.content
+        assert replacement.ref != owner.ref
+        try:
+            store.recall("owner", expected_ref=owner.ref)
+        except RevisionConflict:
+            pass
+        else:
+            raise AssertionError("Equal content silently rebound an exact reference.")
+        try:
+            store.recall("route")
+        except UnsupportedMemory:
+            pass
+        else:
+            raise AssertionError("The old route silently adopted replacement evidence.")
+        assert store.get(route.ref).supports == ((owner.ref,),)
+```
+
+This distinction matters when the source's content is unchanged but the evidence
+event must be reviewed again. It does not imply that every repeated source
+message should create a revision; ingestion policy remains application-owned.
+
