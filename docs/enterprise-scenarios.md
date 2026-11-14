@@ -133,3 +133,49 @@ This distinction matters when the source's content is unchanged but the evidence
 event must be reviewed again. It does not imply that every repeated source
 message should create a revision; ingestion policy remains application-owned.
 
+## 4. Carry exact references through a durable checkpoint
+
+Persist the reference the decision actually used, not only a logical key.
+Bind the store namespace in trusted application configuration; a checkpoint
+must not select an arbitrary tenant on resume.
+
+```python
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from revisyn import MemoryRef, MemoryStore, RevisionConflict
+
+with TemporaryDirectory() as directory:
+    path = Path(directory) / "memory.db"
+    with MemoryStore(path, namespace="release-review") as store:
+        evidence = store.observe("owner", "team-a", source="catalog/1").memory
+        checkpoint = json.dumps(
+            {"key": evidence.key, "namespace": evidence.ref.namespace, "id": evidence.ref.id}
+        )
+    with MemoryStore(path, namespace="release-review", require_existing=True) as resumed:
+        decoded = json.loads(checkpoint)
+        if (
+            not isinstance(decoded, dict)
+            or set(decoded) != {"key", "namespace", "id"}
+            or any(not isinstance(value, str) or not value.strip() for value in decoded.values())
+            or decoded["namespace"] != resumed.namespace
+        ):
+            raise ValueError("Invalid application checkpoint.")
+        expected = MemoryRef(resumed.namespace, decoded["id"])
+        assert resumed.recall(decoded["key"], expected_ref=expected).ref == evidence.ref
+        resumed.observe("owner", "team-b", source="catalog/2", replaces=evidence.ref)
+        try:
+            resumed.recall(decoded["key"], expected_ref=expected)
+        except RevisionConflict:
+            pass
+        else:
+            raise AssertionError("A resumed decision accepted different evidence.")
+```
+
+The checkpoint itself needs application authentication, access control, and
+versioning. A syntactically valid reference is not proof of permission.
+For several saved inputs, retrieve one `recall_many` batch and compare the
+returned references before exposing content; this API has no `expected_ref`
+parameter and does not create an evidence lease.
+
