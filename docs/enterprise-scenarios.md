@@ -179,3 +179,39 @@ For several saved inputs, retrieve one `recall_many` batch and compare the
 returned references before exposing content; this API has no `expected_ref`
 parameter and does not create an evidence lease.
 
+## 5. Losing an alternative need not create a conclusion event
+
+An audit system watching only conclusion lifecycle events can miss a loss of
+redundancy. The conclusion may remain supported while its set of surviving
+proofs shrinks.
+
+```python
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from revisyn import MemoryStore
+
+with TemporaryDirectory() as directory:
+    with MemoryStore(Path(directory) / "memory.db", namespace="release-review") as store:
+        primary = store.observe("primary-route", "team-a", source="primary/1").memory
+        backup = store.observe("backup-route", "team-b", source="backup/1").memory
+        route = store.derive(
+            "approval-route",
+            "request-approval",
+            supports=((primary.ref,), (backup.ref,)),
+            rule="choose-complete-route/1",
+        ).memory
+        before = store.history(route.ref)
+        change = store.retract(primary.ref, reason="Primary source withdrawn.")
+        assert change.invalidated == ()
+        assert change.preserved == (route.ref,)
+        assert store.history(route.ref) == before
+        assert store.explain(route.ref).satisfied_supports == ((backup.ref,),)
+        assert store.history(primary.ref)[-1].reason == "Primary source withdrawn."
+```
+
+No conclusion state changed, so no artificial conclusion transition is appended.
+For resilience review, inspect surviving proofs and the relevant premise
+histories. `Change.preserved` contains rechecked survivors, not every unaffected
+memory or every node in the namespace.
+
