@@ -215,3 +215,43 @@ For resilience review, inspect surviving proofs and the relevant premise
 histories. `Change.preserved` contains rechecked survivors, not every unaffected
 memory or every node in the namespace.
 
+## 6. Block the user-facing result instead of falling back to history
+
+Historical inspection remains valuable during an incident. It is not a
+best-effort retrieval path for a user-facing action when supported recall fails.
+
+```python
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from revisyn import MemoryNotFound, MemoryStore, UnsupportedMemory
+
+
+def response(store, key):
+    try:
+        memory = store.recall(key)
+    except (MemoryNotFound, UnsupportedMemory):
+        return {"status": "needs-review"}
+    return {"status": "supported", "content": memory.content}
+
+
+with TemporaryDirectory() as directory:
+    with MemoryStore(Path(directory) / "memory.db", namespace="release-review") as store:
+        owner = store.observe("owner", "team-a", source="catalog/1").memory
+        plan = store.derive(
+            "plan", "synthetic-sensitive-instruction", supports=((owner.ref,),), rule="plan/1"
+        ).memory
+        assert response(store, "plan")["status"] == "supported"
+        store.retract(owner.ref, reason="Catalog observation withdrawn.")
+        blocked = response(store, "plan")
+        assert blocked == {"status": "needs-review"}
+        assert "synthetic-sensitive-instruction" not in json.dumps(blocked)
+        assert store.get(plan.ref).content == "synthetic-sensitive-instruction"
+```
+
+Catch only the expected missing/unsupported cases at this boundary. Storage,
+ownership, and snapshot-usage errors must not be disguised as an ordinary
+"not found." Choose fallback behavior through a separately justified proof or
+human review, not by returning an old payload from `get` or `inspect_current`.
+
