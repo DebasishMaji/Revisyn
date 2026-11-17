@@ -255,3 +255,39 @@ ownership, and snapshot-usage errors must not be disguised as an ordinary
 "not found." Choose fallback behavior through a separately justified proof or
 human review, not by returning an old payload from `get` or `inspect_current`.
 
+## 7. A cached tuple does not update when the evidence changes
+
+An agent checkpoint, UI, or caller-owned object can retain the old supported
+state even after invalidation commits. Fetching related memories together
+prevents a torn read, not stale reuse for the rest of the workflow.
+
+```python
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from revisyn import MemoryStore, State, UnsupportedMemory
+
+with TemporaryDirectory() as directory:
+    with MemoryStore(Path(directory) / "memory.db", namespace="release-review") as store:
+        owner = store.observe("owner", "team-a", source="catalog/1").memory
+        plan = store.derive("plan", "ask-team-a", supports=((owner.ref,),), rule="plan/1").memory
+        cached_owner, cached_plan = store.recall_many(("owner", "plan"))
+        store.retract(owner.ref, reason="Ownership under investigation.")
+        assert cached_owner.state is State.SUPPORTED
+        assert cached_plan.state is State.SUPPORTED
+        assert store.get(plan.ref).state is State.INVALIDATED
+        try:
+            store.recall("plan", expected_ref=cached_plan.ref)
+        except UnsupportedMemory:
+            pass
+        else:
+            raise AssertionError("A cached tuple bypassed the current reuse gate.")
+```
+
+Recheck at the point where the application permits consequential reuse. A writer
+can still commit after that read. Revisyn does not cancel an action, erase a
+model's prompt, or lock evidence until a provider confirms execution.
+The [cross-library composition proposal](https://github.com/DebasishMaji/Aegentra/issues/9)
+tracks that separate application problem; no cross-store atomic guarantee is
+included.
+
