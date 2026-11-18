@@ -291,3 +291,46 @@ The [cross-library composition proposal](https://github.com/DebasishMaji/Aegentr
 tracks that separate application problem; no cross-store atomic guarantee is
 included.
 
+## 8. Resolve a concurrent source update without silent last-writer-wins
+
+A deployment poller and a catalog consumer may both read revision 1. The first
+accepted replacement must not let the other writer overwrite it using its
+stale precondition.
+
+```python
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from revisyn import MemoryStore, RevisionConflict
+
+with TemporaryDirectory() as directory:
+    path = Path(directory) / "memory.db"
+    with (
+        MemoryStore(path, namespace="release-review") as poller,
+        MemoryStore(path, namespace="release-review", require_existing=True) as consumer,
+    ):
+        original = poller.observe("owner", "team-a", source="catalog/1").memory
+        expected = original.ref
+        accepted = consumer.observe(
+            "owner", "team-b", source="consumer/2", replaces=expected
+        ).memory
+        before = poller.memories(include_history=True)
+        history = poller.history(original.ref)
+        try:
+            poller.observe("owner", "team-c", source="poller/2", replaces=expected)
+        except RevisionConflict:
+            pass
+        else:
+            raise AssertionError("A stale writer silently overwrote accepted evidence.")
+        assert poller.recall("owner").ref == accepted.ref
+        assert poller.memories(include_history=True) == before
+        assert poller.history(original.ref) == history
+```
+
+Do not catch the conflict, load the new head, and blindly resubmit the same
+observation with a fresh `replaces`. Reassess source ordering and application
+policy first. That is different from retrying a transient SQLite lock error.
+Source cursor commits and memory replacement are not one transaction; the
+[ingestion proposal](https://github.com/DebasishMaji/Revisyn/issues/7) tracks
+duplicate and out-of-order stream handling separately.
+
