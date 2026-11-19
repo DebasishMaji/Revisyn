@@ -334,3 +334,45 @@ Source cursor commits and memory replacement are not one transaction; the
 [ingestion proposal](https://github.com/DebasishMaji/Revisyn/issues/7) tracks
 duplicate and out-of-order stream handling separately.
 
+## 9. Roll back a replacement that undermines its own support
+
+An existing route supports a plan. Replacing the route using that plan as its
+only premise looks supported before the mutation, but superseding the old
+route invalidates the plan. The new route has no surviving proof at commit.
+
+```python
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from revisyn import MemoryStore, UnsupportedMemory
+
+with TemporaryDirectory() as directory:
+    with MemoryStore(Path(directory) / "memory.db", namespace="release-review") as store:
+        owner = store.observe("owner", "team-a", source="catalog/1").memory
+        route = store.derive("route", "ask-a", supports=((owner.ref,),), rule="route/1").memory
+        plan = store.derive("plan", "deploy-via-a", supports=((route.ref,),), rule="plan/1").memory
+        before = store.memories(include_history=True)
+        histories = {memory.ref: store.history(memory.ref) for memory in before}
+        try:
+            store.derive(
+                "route",
+                "route-inferred-from-plan",
+                supports=((plan.ref,),),
+                rule="reverse-inference/1",
+                replaces=route.ref,
+            )
+        except UnsupportedMemory:
+            pass
+        else:
+            raise AssertionError("A self-undermining replacement committed.")
+        assert store.memories(include_history=True) == before
+        assert all(store.history(ref) == events for ref, events in histories.items())
+        assert store.recall("route").ref == route.ref
+        assert store.recall("plan").ref == plan.ref
+```
+
+No partial supersession, head update, invalidation, or event history is exposed.
+This is a transaction-level support precondition, not recursive inference:
+new revisions still reference only previously existing revisions, and the
+stored proof graph remains acyclic.
+
