@@ -376,3 +376,49 @@ This is a transaction-level support precondition, not recursive inference:
 new revisions still reference only previously existing revisions, and the
 stored proof graph remains acyclic.
 
+## 10. Respect explicit withdrawal even when a proof still survives
+
+A reviewer may withdraw a recommendation because its use is not approved.
+Its old premises can remain supported. That does not undo the withdrawal.
+
+```python
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from revisyn import MemoryStore, State, UnsupportedMemory
+
+with TemporaryDirectory() as directory:
+    with MemoryStore(Path(directory) / "memory.db", namespace="release-review") as store:
+        owner = store.observe("owner", "team-a", source="catalog/1").memory
+        route = store.derive("route", "ask-a", supports=((owner.ref,),), rule="route/1").memory
+        plan = store.derive("plan", "deploy-via-a", supports=((route.ref,),), rule="plan/1").memory
+        store.retract(route.ref, reason="Reviewer withdrew this route.")
+        explanation = store.explain(route.ref)
+        assert explanation.target.state is State.RETRACTED
+        assert explanation.satisfied_supports == ((owner.ref,),)
+        try:
+            store.recall("route")
+        except UnsupportedMemory:
+            pass
+        else:
+            raise AssertionError("Surviving premises overrode an explicit withdrawal.")
+        rebuilt = store.derive(
+            "route",
+            "reviewed-route-a",
+            supports=((owner.ref,),),
+            rule="route/2",
+            replaces=route.ref,
+        ).memory
+        assert store.recall("route").ref == rebuilt.ref
+        assert store.get(plan.ref).state is State.INVALIDATED
+        assert store.get(plan.ref).supports == ((route.ref,),)
+```
+
+The explicit new route does not resurrect a plan tied to the withdrawn revision.
+Rebuild that plan separately if the application approves it.
+
+For incident analysis, preserve historical revisions and use the
+[operations guide](operations.md). A full-database snapshot includes all
+namespaces and plaintext content; its supported labels cannot authorize current
+recall. The [data-lifecycle documentation task](https://github.com/DebasishMaji/Revisyn/issues/9)
+tracks the broader retention inventory across exports and model context.
