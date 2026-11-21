@@ -25,6 +25,7 @@ Python 3.11+ | Standard-library core | Optional LangGraph integration | macOS an
 [Run the demo](#see-what-changes-and-what-survives) |
 [LangGraph integration](docs/langgraph.md) |
 [Use the API](#bind-a-plan-to-its-evidence) |
+[Enterprise workflows](docs/enterprise-scenarios.md) |
 [Understand the graph](#proofs-not-just-parent-links) |
 [Evaluate the fit](#when-is-this-worth-integrating) |
 [Roadmap](ROADMAP.md) |
@@ -255,6 +256,32 @@ be audited read-only, but writable stores and `recall` reject them: an archived
 [embedded-worker runbook](docs/operations.md) for privacy, atomic publication,
 pagination, and recovery boundaries. This remains a research alpha.
 
+## Follow a release decision across changing systems
+
+The [enterprise scenario guide](docs/enterprise-scenarios.md) follows a release
+review across a service catalog, readiness observations, reviewed rule versions,
+agent checkpoints, and a user-facing decision gate.
+
+| What changes mid-workflow | What the walkthrough demonstrates |
+|---|---|
+| A reviewed configuration changes while measurements stay the same | An explicitly declared configuration dependency invalidates the old decision; an omitted one exposes the failure. |
+| A source replaces an observation with identical content | Old proofs and checkpoint references do not silently adopt a different evidence revision. |
+| One of several complete approval routes disappears | The conclusion can remain supported while its surviving alternatives shrink. |
+| A stale writer or self-undermining replacement arrives | Reference conflicts and support checks prevent partial head/history/cascade changes. |
+| A reviewer withdraws a result whose premises remain supported | Explicit withdrawal is respected; new evidence does not resurrect old dependent plans. |
+
+Run the application-owned rule and answer-release boundaries:
+
+```sh
+uv run python examples/rule_versions.py
+uv run python examples/citation_gate.py
+```
+
+The citation gate rejects invented, duplicate, superseded, and withdrawn
+references. These checks establish evidence membership and current support,
+not whether a generated answer is semantically entailed. The guide makes that
+distinction executable with independent decision functions and counterexamples.
+
 ## When is this worth integrating?
 
 Consider it when your application already knows which evidence produced a
@@ -302,6 +329,7 @@ results or evidence of production adoption.
 |---|---|
 | [LangGraph integration](docs/langgraph.md) | Exposed keys, guarded tool responses, graph gates, and ownership constraints. |
 | [Semantics](docs/semantics.md) | Revisions, transactions, support propagation, history, and failure behavior. |
+| [Enterprise scenarios](docs/enterprise-scenarios.md) | Release-review architecture, configuration versions, exact-reference checkpoints, concurrent writers, and reviewer withdrawal. |
 | [Proof cookbook](docs/proof-cookbook.md) | Runnable conjunction, surviving alternatives, explicit rebuilding, and common errors. |
 | [Operations](docs/operations.md) | Read-only operators, fail-closed startup, inspection archives, and recovery safeguards. |
 | [Runnable recipes](docs/recipes.md) | Disposable operator workflows with asserted outcomes and no source service. |
@@ -322,6 +350,13 @@ or browse [help wanted](https://github.com/DebasishMaji/Revisyn/issues?q=is%3Ais
 for deeper oracle, graph, and measurement work. Issues include scope,
 acceptance criteria, and code pointers. Comment before starting to coordinate;
 see the [contribution workflow](CONTRIBUTING.md#find-a-task-and-open-a-pull-request).
+
+Join [Discord technical discussions](https://discord.gg/fTgzhghpWt) for questions
+and implementation ideas. Discord is optional; keep task ownership, design
+decisions, and review evidence in the GitHub issue. The
+[new contributor opportunities](ROADMAP.md#4-extend-graph-tooling-and-integration-evidence)
+include proof visualization, semantic auditing, storage faults, and guarded
+graph retrieval; `needs design` proposals start with discussion.
 
 The [staged roadmap](ROADMAP.md) groups concrete tasks by contract coverage,
 independent evidence, and application examples. Read [governance](GOVERNANCE.md)

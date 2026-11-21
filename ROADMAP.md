@@ -55,6 +55,23 @@ cases, no silent proof rebinding, and no atomicity claim spanning source
 checkpoints, memory reads, and provider writes. Discuss design before adding
 an example dependency or public API.
 
+## 4. Extend graph tooling and integration evidence
+
+The [enterprise scenarios](docs/enterprise-scenarios.md) and rule/citation
+examples are published starting resources, not implementations of the proposals
+below. Check live assignees, design discussion, and linked PRs before coding.
+
+| Contribution area | Open proposals |
+|---|---|
+| Documentation entry points | [Retention inventory #9](https://github.com/DebasishMaji/Revisyn/issues/9), [CLI JSON reference #10](https://github.com/DebasishMaji/Revisyn/issues/10) |
+| Graph inspection and auditing | [AND/OR DOT export #11](https://github.com/DebasishMaji/Revisyn/issues/11), [independent semantic auditor #20](https://github.com/DebasishMaji/Revisyn/issues/20) |
+| Application policy and graph integration | [Evidence freshness #12](https://github.com/DebasishMaji/Revisyn/issues/12), [LangGraph bundle retrieval #13](https://github.com/DebasishMaji/Revisyn/issues/13), [access-review revocation #14](https://github.com/DebasishMaji/Revisyn/issues/14) |
+| Storage failure and concurrency evidence | [SQLite write exhaustion #15](https://github.com/DebasishMaji/Revisyn/issues/15), [multiprocess batch recall #16](https://github.com/DebasishMaji/Revisyn/issues/16) |
+| Compatibility evidence | [Downstream wheel typing #17](https://github.com/DebasishMaji/Revisyn/issues/17), [optional dependency floors #18](https://github.com/DebasishMaji/Revisyn/issues/18), [Python 3.14 assessment #19](https://github.com/DebasishMaji/Revisyn/issues/19) |
+
+`needs design` means the boundary must be discussed before implementation;
+it is not approval of a public API, dependency, connector, or release commitment.
+
 ## What is deliberately not promised
 
 There is no planned date for production certification, a stable 1.0 API,
