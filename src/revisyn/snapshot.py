@@ -102,8 +102,12 @@ def check_deadline(deadline: float) -> None:
 @contextmanager
 def sqlite_deadline(db: sqlite3.Connection, deadline: float) -> Iterator[None]:
     check_deadline(deadline)
+    busy_timeout = db.execute("PRAGMA busy_timeout").fetchone()[0]
+    remaining = max(0.0, min(deadline - monotonic(), busy_timeout / 1000))
+    db.execute(f"PRAGMA busy_timeout = {min(busy_timeout, math.ceil(remaining * 1000))}")
     db.set_progress_handler(lambda: int(monotonic() >= deadline), 1000)
     try:
+        check_deadline(deadline)
         yield
         check_deadline(deadline)
     except sqlite3.OperationalError:
@@ -111,6 +115,7 @@ def sqlite_deadline(db: sqlite3.Connection, deadline: float) -> Iterator[None]:
         raise
     finally:
         db.set_progress_handler(None, 0)
+        db.execute(f"PRAGMA busy_timeout = {busy_timeout}")
 
 
 def database_issues(db: sqlite3.Connection) -> list[JSONValue]:
@@ -127,9 +132,9 @@ def publish_snapshot(
     destination: str | Path,
     *,
     schema_version: int,
-    timeout_seconds: float,
+    deadline: float,
 ) -> DatabaseSnapshot:
-    deadline = deadline_for(timeout_seconds)
+    check_deadline(deadline)
     requested = Path(destination).absolute()
     target = requested.parent.resolve(strict=True) / requested.name
     reserved = {
@@ -210,16 +215,15 @@ def snapshot_database(
     """Capture all namespaces and raw content without opening a writable store."""
     from ._schema import check_database_path, read_format
 
-    deadline_for(timeout_seconds)
+    deadline = deadline_for(timeout_seconds)
     path = Path(source).resolve()
     try:
         check_database_path(path)
     except StoreUsageError as exc:
         raise SnapshotUsageError(str(exc)) from exc
     with closing(sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True, isolation_level=None)) as db:
-        db.execute("PRAGMA query_only = ON")
-        db.execute("BEGIN")
-        version, _ = read_format(db)
-        return publish_snapshot(
-            db, path, destination, schema_version=version, timeout_seconds=timeout_seconds
-        )
+        with sqlite_deadline(db, deadline):
+            db.execute("PRAGMA query_only = ON")
+            db.execute("BEGIN")
+            version, _ = read_format(db)
+        return publish_snapshot(db, path, destination, schema_version=version, deadline=deadline)

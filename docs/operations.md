@@ -151,7 +151,14 @@ event watermark, byte count, and SHA-256. The checksum is not a signature;
 creation time is not proof that evidence was current then. Retain receipts
 independently for transfer-integrity comparisons.
 
-Timeouts are cooperative checks during SQLite execution, backup chunks, and
+`snapshot_database` and the snapshot command share one deadline from capture
+entry through source validation, backup, integrity checks, hashing, and
+publication. Validation does not restart the copying budget. SQLite lock waits
+use the smaller of the remaining budget (rounded up to milliseconds) and the
+connection's existing busy timeout. An earlier storage error still propagates;
+this does not introduce retries.
+
+Timeouts remain cooperative checks during SQLite execution, backup chunks, and
 hashing, not hard interruption of source opening or blocked filesystem calls.
 Failures remove private temporary files. A failure after publication, such as
 directory-sync failure, can leave a complete artifact without a success receipt.
