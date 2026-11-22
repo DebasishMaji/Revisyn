@@ -1,0 +1,56 @@
+name: Bug report
+description: Report a reproducible failure in the documented Revisyn contract.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use synthetic data only. Do not upload private stores, credentials, or
+        personal data. Revisyn is a research alpha: support is relative to declared
+        evidence, not proof of truth in the world or erasure from model context.
+  - type: input
+    id: revision
+    attributes:
+      label: Version or commit
+      description: Which checkout or installed version reproduces the problem?
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Include Python, SQLite, OS, and optional integration versions.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Minimal reproduction
+      description: Use a temporary store and show the declared proof sets and evidence changes.
+      render: python
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected memory decision
+      description: State which revision should be supported or blocked and why its declared proofs do or do not survive.
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual result
+      description: Include the observed revision states, reuse decision, or exception using synthetic content.
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I searched existing issues.
+          required: true
+        - label: My reproduction contains only synthetic data and no secrets or personal data.
+          required: true

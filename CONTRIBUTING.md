@@ -1,5 +1,28 @@
 # Contributing
 
+## Find a task and open a pull request
+
+First-time contributors are welcome. Browse
+[good first issues](https://github.com/DebasishMaji/Revisyn/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22)
+for small documentation and test tasks, or
+[help wanted](https://github.com/DebasishMaji/Revisyn/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22help%20wanted%22)
+for deeper work. Read the acceptance criteria and comment with your intended
+approach so others can coordinate. A comment is not an exclusive reservation
+or a promise of immediate maintainer review.
+
+Fork the repository, clone your fork, and create a branch with
+`git switch -c your-change`. Make a small, focused change, run the applicable
+checks below, push the branch to your fork, and open a pull request against
+`DebasishMaji/Revisyn:main`. Link the issue and explain the expected memory
+decision or documentation improvement. Draft pull requests are welcome.
+
+Discuss public API, schema, proof-semantics, dependency, and benchmark changes
+in an issue before expanding the implementation. Bug reports should use
+synthetic data and the issue template; never upload private stores,
+credentials, or personal data.
+
+## Development and contract checks
+
 Start with a stale-memory trace and the expected external-world decision.
 The declared graph is not itself the correctness oracle.
 
