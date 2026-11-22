@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from revisyn import (
+    MemoryNotFound,
     MemoryStore,
     NamespaceMismatch,
     ReadOnlyStore,
@@ -560,6 +561,87 @@ def test_missing_and_spoofed_sources_are_not_initialized(tmp_path: Path) -> None
         snapshot_database(path, target)
     assert path.read_bytes() == before
     assert not target.exists()
+
+
+@pytest.mark.parametrize(
+    "defect",
+    ["missing_reference", "partial_reference", "missing_head", "missing_proof", "casefold"],
+)
+def test_incompatible_identity_indexes_are_rejected_without_modifying_state(
+    tmp_path: Path, defect: str
+) -> None:
+    from revisyn import _schema
+
+    source, target = tmp_path / "incompatible.db", tmp_path / "capture.db"
+    with sqlite3.connect(source) as db:
+        for statement in _schema.STATEMENTS:
+            if defect in ("missing_reference", "partial_reference"):
+                statement = statement.replace("UNIQUE (namespace, id),", "")
+            elif defect == "missing_head":
+                statement = statement.replace("PRIMARY KEY (namespace, key),", "")
+            elif defect == "missing_proof":
+                statement = statement.replace(
+                    "PRIMARY KEY (namespace, child_id, clause, parent_id),", ""
+                )
+            else:
+                statement = statement.replace(
+                    "namespace TEXT NOT NULL", "namespace TEXT COLLATE NOCASE NOT NULL"
+                )
+            db.execute(statement)
+        if defect == "missing_reference":
+            db.execute("CREATE INDEX reference_shape ON memories(namespace, id)")
+        elif defect == "partial_reference":
+            db.execute(
+                "CREATE UNIQUE INDEX reference_shape ON memories(namespace, id) "
+                "WHERE state = 'supported'"
+            )
+        db.execute(f"PRAGMA application_id = {_schema.APPLICATION_ID}")
+        db.execute(f"PRAGMA user_version = {_schema.VERSION}")
+    before = source.read_bytes()
+    with pytest.raises(SchemaError, match="identity"):
+        with MemoryStore(source, namespace="orders", require_existing=True):
+            pass
+    with pytest.raises(SchemaError, match="identity"):
+        with MemoryStore(source, namespace="orders", read_only=True):
+            pass
+    with pytest.raises(SchemaError, match="identity"):
+        snapshot_database(source, target)
+    assert source.read_bytes() == before
+    assert not target.exists()
+
+
+def test_identity_validation_accepts_an_equivalent_named_unique_index(tmp_path: Path) -> None:
+    from revisyn import _schema
+
+    source = tmp_path / "live.db"
+    with sqlite3.connect(source) as db:
+        for statement in _schema.STATEMENTS:
+            db.execute(statement.replace("UNIQUE (namespace, id),", ""))
+        db.execute(
+            'CREATE UNIQUE INDEX "reference""key" ON memories'
+            "(namespace COLLATE binary, id COLLATE binary)"
+        )
+        db.execute(f"PRAGMA application_id = {_schema.APPLICATION_ID}")
+        db.execute(f"PRAGMA user_version = {_schema.VERSION}")
+    with MemoryStore(source, namespace="orders", require_existing=True) as writer:
+        memory = writer.observe("plan", "current plan", source="catalog").memory
+    with MemoryStore(source, namespace="orders", read_only=True) as reader:
+        assert reader.recall("plan") == memory
+
+
+def test_case_distinct_namespaces_and_keys_remain_independent(tmp_path: Path) -> None:
+    source = tmp_path / "live.db"
+    with MemoryStore(source, namespace="Tenant-A") as first:
+        upper = first.observe("Plan", "upper key", source="catalog").memory
+        lower = first.observe("plan", "lower key", source="catalog").memory
+    with MemoryStore(source, namespace="tenant-a") as second:
+        with pytest.raises(MemoryNotFound):
+            second.recall("Plan")
+        separate = second.observe("Plan", "separate namespace", source="catalog").memory
+    with MemoryStore(source, namespace="Tenant-A", read_only=True) as first:
+        assert first.recall_many(("Plan", "plan")) == (upper, lower)
+    with MemoryStore(source, namespace="tenant-a", read_only=True) as second:
+        assert second.recall("Plan") == separate
 
 
 def test_partial_backup_timeout_removes_only_its_private_artifact(

@@ -63,6 +63,15 @@ case-folded source/sidecar destinations on case-sensitive and case-insensitive f
 
 ## Read-only access and bounded operator pages
 
+Existing stores must retain nonpartial unique indexes for `(namespace, id)`
+revisions, `(namespace, key)` heads, and support memberships. Every component
+uses `BINARY` collation, keeping differently cased identifiers distinct. Schema
+markers and column names alone do not establish these invariants. Writable and
+read-only startup and snapshot capture reject missing or incompatible identity
+indexes with `SchemaError`, without attempting repair. This checks declared
+index metadata, not database authenticity, provenance completeness, or access
+control. Namespace selection remains trusted application configuration.
+
 ```python
 with MemoryStore("memory.sqlite3", namespace="orders", read_only=True) as reader:
     plan = reader.recall("deploy-plan")
