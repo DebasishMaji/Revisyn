@@ -27,6 +27,7 @@ Python 3.11+ | Standard-library core | Optional LangGraph integration | macOS an
 [Use the API](#bind-a-plan-to-its-evidence) |
 [Understand the graph](#proofs-not-just-parent-links) |
 [Evaluate the fit](#when-is-this-worth-integrating) |
+[Roadmap](ROADMAP.md) |
 [Contribute](#contributing)
 
 ## Updating a fact is not the same as updating its consequences
@@ -318,6 +319,12 @@ or browse [help wanted](https://github.com/DebasishMaji/Revisyn/issues?q=is%3Ais
 for deeper oracle, graph, and measurement work. Issues include scope,
 acceptance criteria, and code pointers. Comment before starting to coordinate;
 see the [contribution workflow](CONTRIBUTING.md#find-a-task-and-open-a-pull-request).
+
+The [staged roadmap](ROADMAP.md) groups concrete tasks by contract coverage,
+independent evidence, and application examples. Read [governance](GOVERNANCE.md)
+for decisions and review expectations, and the [code of conduct](CODE_OF_CONDUCT.md)
+for community participation. Sensitive findings belong in the
+[private security reporting channel](SECURITY.md), not public issues.
 
 ```sh
 uv sync --locked --extra langgraph
