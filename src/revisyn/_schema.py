@@ -19,7 +19,9 @@ def check_database_path(path: Path) -> None:
         metadata = path.stat()
     except FileNotFoundError as exc:
         raise sqlite3.OperationalError(f"unable to open database file: {path}") from exc
-    if stat.S_ISREG(metadata.st_mode) and metadata.st_nlink > 1:
+    if not stat.S_ISREG(metadata.st_mode):
+        raise StoreUsageError(f"SQLite database paths must name regular files: {path}")
+    if metadata.st_nlink > 1:
         raise StoreUsageError(f"SQLite database files must not have hard-link aliases: {path}")
 
 

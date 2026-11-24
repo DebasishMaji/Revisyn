@@ -53,6 +53,9 @@ rejects such sources with `SnapshotUsageError` before reading them. Both the
 original name and its alias are refused: link count cannot identify the filename
 owning the authoritative WAL. Inspection archives also require an unaliased
 database file. Normal symlinks are resolved to their target and remain supported.
+Database paths must resolve to regular files: directories, FIFOs, sockets, and
+devices are rejected before SQLite opens them. This avoids treating a pipe as
+storage and potentially blocking during open; it does not authenticate a file.
 
 The check covers current link count, not a database's history, missing or
 misnamed WAL files, or aliases created after opening. Do not blindly remove
