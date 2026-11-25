@@ -317,6 +317,8 @@ class MemoryStore:
             }
 
     def memories(self, *, include_history: bool = False) -> tuple[Memory, ...]:
+        if not isinstance(include_history, bool):
+            raise TypeError("include_history must be a boolean.")
         with self._transaction():
             if include_history:
                 rows = self._connection.execute(

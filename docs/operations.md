@@ -109,6 +109,9 @@ Lists and inspection omit content unless `--include-payload` is supplied.
 Keys, provenance, support references, and history reasons are still sensitive.
 Page bounds limit **record count**, not payload/graph size or total query cost.
 The old `memories`, `history`, and `explain` convenience APIs remain unbounded.
+Both `memories(include_history=...)` and `list_memories(include_history=...)`
+require an actual boolean; strings such as `"false"` are rejected rather than
+turning a configuration value into an accidental historical-content export.
 Enforce application payload/graph budgets and storage quotas independently.
 
 `status` checks SQLite structure/foreign keys across the database and reports

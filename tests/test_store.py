@@ -205,6 +205,21 @@ def test_references_from_another_database_do_not_alias_local_sequence_numbers(tm
             second.get(foreign.ref)
 
 
+@pytest.mark.parametrize("include_history", ["false", "true", 0, 1, None])
+def test_historical_memory_listing_requires_a_boolean_opt_in(store, include_history):
+    original = fact(store, "owner")
+    replacement = store.observe("owner", "new", source="catalog/2", replaces=original.ref).memory
+    before = store.history(original.ref)
+    with pytest.raises(TypeError, match="include_history must be a boolean"):
+        store.memories(include_history=include_history)
+    assert store.memories() == (replacement,)
+    assert {memory.ref for memory in store.memories(include_history=True)} == {
+        original.ref,
+        replacement.ref,
+    }
+    assert store.history(original.ref) == before
+
+
 def test_snapshots_and_json_payloads_are_detached_from_callers(store):
     content = {"items": [1, 0.125, {"active": True}]}
     root = store.observe("json", content, source="json/1").memory
