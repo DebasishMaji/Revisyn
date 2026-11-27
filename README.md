@@ -302,6 +302,7 @@ results or evidence of production adoption.
 |---|---|
 | [LangGraph integration](docs/langgraph.md) | Exposed keys, guarded tool responses, graph gates, and ownership constraints. |
 | [Semantics](docs/semantics.md) | Revisions, transactions, support propagation, history, and failure behavior. |
+| [Proof cookbook](docs/proof-cookbook.md) | Runnable conjunction, surviving alternatives, explicit rebuilding, and common errors. |
 | [Operations](docs/operations.md) | Read-only operators, fail-closed startup, inspection archives, and recovery safeguards. |
 | [Runnable recipes](docs/recipes.md) | Disposable operator workflows with asserted outcomes and no source service. |
 | [Laboratory](docs/laboratory.md) | The versioned ownership-transfer fixture and independent oracle. |
