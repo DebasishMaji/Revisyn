@@ -180,6 +180,36 @@ directory-sync failure, can leave a complete artifact without a success receipt.
 Preserve and investigate it instead of retrying with overwrite or blindly
 deleting a possibly consumed artifact.
 
+## Incident triage: a blocked plan is not missing evidence
+
+Keep the exception type or recall outcome, SDK/Python/SQLite versions, trusted
+namespace, logical key, and expected reference. Protect source labels, keys,
+and reasons as well as payloads. Public bug reports should use synthetic
+evidence, not a copied production store.
+
+| Symptom | Safe next step | Do not do this |
+|---|---|---|
+| `UnsupportedMemory` during recall | Stop reuse of that plan. Determine which declared proof lost support; re-derive explicitly only from validated replacement evidence. | Fall back to `get`, `explain`, cached tool output, or old conversation content as if supported. |
+| `MemoryNotFound` | Verify the application-owned key and namespace and whether authoritative ingestion completed. | Select another namespace automatically or treat absence as authorization to act. |
+| `RevisionConflict` | Re-read the current head and decide whether the proposed source update or saved plan still applies. | Retry a stale payload against the newest head without making a new source/authorization decision. |
+| `KeyConflict` | Distinguish duplicate ingestion from an intentional replacement, which needs the exact current reference. | Manufacture a new key to evade the conflict or replace an unrelated revision. |
+| `NamespaceMismatch` | Correct the trusted store/reference pairing. | Drop namespace information or assume namespace selection is an access-control boundary. |
+| `ReadOnlyStore` or `SnapshotUsageError` | Separate audit access from the intended live store. A historical archive can be inspected but cannot authorize reuse. | Edit archive markers or reopen an inspection snapshot as a writable store. |
+| Missing state under `require_existing=True` | Stop affected operational retrieval and verify the path/mount with the application owner. | Start an empty replacement store and treat its lack of invalidations as safety. |
+| `SchemaError` or a refused hard-link/nonregular path | Preserve the files and establish the authoritative regular database/WAL pair and compatible schema. | Delete sidecars/aliases blindly or manually change schema markers. |
+| `StoreUsageError` for process/thread ownership | Construct a separate connection in the receiving process/thread; route existing calls to their owner. | Disable thread checks, share an inherited post-fork connection, or swallow the error as a missing memory. |
+| Snapshot failure after a destination appeared | Protect the artifact; publication may precede a failed sync or final deadline check. | Delete/overwrite it automatically or claim success without a successful receipt. |
+
+An unaffected branch may remain supported: a blocked plan does not justify
+blanket invalidation or erasure of every memory. Conversely, an audit page
+showing `supported` in an old archive is not current authority. A passing
+structural report cannot detect an omitted source dependency.
+
+Use the [proof cookbook](proof-cookbook.md) to reproduce support loss and
+explicit rebuilding, and the [status recipe](recipes.md) to distinguish CLI
+error classes. Neither is an in-place repair procedure. Retraction preserves
+audit history and does not retract content already supplied to a model.
+
 ## Recovery, retention, and production acceptance
 
 An old store can resurrect a plan whose evidence was subsequently retracted.
