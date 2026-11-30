@@ -133,3 +133,66 @@ The previously returned tuple still exists in the caller: it is not erased by
 invalidation. Never fall back to it, `get`, or `explain` after a blocked recall.
 Applications own keys, namespace, batch/payload budgets, and the final action
 boundary. Inspection snapshots cannot serve as live batch-retrieval authority.
+
+## Verify a transferred archive without treating it as current evidence
+
+Keep the capture receipt separately from the transferred archive. A size/SHA-256
+comparison detects accidental transfer damage relative to that receipt; it is
+not a signature or proof of authentic upstream evidence. Raw reads below are
+only of closed, standalone archives, never a live store sharing SQLite locks
+in this process.
+
+```python
+import hashlib
+import shutil
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from revisyn import MemoryStore, SnapshotUsageError, snapshot_database
+
+
+def matches_receipt(path, receipt):
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return (
+        path.stat().st_size == receipt["size_bytes"]
+        and digest.hexdigest() == receipt["sha256"]
+    )
+
+
+with TemporaryDirectory() as directory:
+    root = Path(directory)
+    source, archive = root / "memory.db", root / "incident.db"
+    for namespace in ("demo-a", "demo-b"):
+        with MemoryStore(source, namespace=namespace) as store:
+            store.observe("owner", {"team": namespace}, source="synthetic-catalog/1")
+    captured = snapshot_database(source, archive)
+    retained_receipt = captured.as_dict()
+    assert matches_receipt(archive, retained_receipt)
+    for namespace in ("demo-a", "demo-b"):
+        with MemoryStore(archive, namespace=namespace, read_only=True) as audit:
+            assert audit.snapshot_info == captured.info
+            assert audit.inspect_current("owner").content == {"team": namespace}
+            try:
+                audit.recall("owner")
+            except SnapshotUsageError:
+                pass
+            else:
+                raise AssertionError("Historical support must not authorize reuse.")
+    transferred = root / "transferred.db"
+    shutil.copyfile(archive, transferred)
+    assert matches_receipt(transferred, retained_receipt)
+    with transferred.open("ab") as stream:
+        stream.write(b"synthetic transfer damage")
+    assert not matches_receipt(transferred, retained_receipt)
+    print("All namespaces were captured; archival support could not authorize reuse.")
+```
+
+Selecting `demo-a` during inspection does not redact `demo-b` from the archive:
+all namespaces, raw content, provenance, proofs, and history are included.
+Protect file access and retention externally. Neither a valid digest nor a
+saved `supported` label makes the evidence current; writable promotion and
+operational recall remain forbidden. A changed archive is not repaired by
+changing the retained receipt to match it.
