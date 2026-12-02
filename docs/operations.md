@@ -104,6 +104,13 @@ Use `next_sequence` as the next `--after-sequence`; history selects a fixed
 revision ID. Page limits are integers from 1 through 1000 and cursors are
 nonnegative SQLite integers. Each page is consistent, but separate pages can see
 later commits; there is no multi-page frozen export session.
+A replacement creates a later sequence, so a head-only traversal can show the
+same logical key twice with different revisions if it changes between pages.
+Retraction changes lifecycle state without creating a new memory sequence.
+History pages enumerate revisions, not a frozen view of their lifecycle states;
+later event pages can include newly committed events for the same selected
+revision. Do not deduplicate revisions by logical key or assume a full page
+always has a continuation.
 
 Lists and inspection omit content unless `--include-payload` is supplied.
 Keys, provenance, support references, and history reasons are still sensitive.

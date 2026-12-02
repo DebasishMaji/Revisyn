@@ -18,6 +18,7 @@ from revisyn import (
     ReadOnlyStore,
     SchemaError,
     SnapshotUsageError,
+    State,
     StoreUsageError,
     UnsupportedMemory,
     snapshot,
@@ -334,6 +335,88 @@ def test_memory_and_event_pages_are_ordered_scoped_and_bounded(tmp_path: Path) -
             with pytest.raises(ValueError):
                 store.list_memories(after_sequence=sequence)
         assert store.list_memories(after_sequence=2**63 - 1).memories == ()
+
+
+def test_head_pages_can_repeat_a_key_when_another_connection_replaces_it(tmp_path: Path) -> None:
+    path = tmp_path / "live.db"
+    with MemoryStore(path, namespace="orders") as writer:
+        owner = writer.observe("owner", "A", source="catalog/1").memory
+        plan = writer.derive("plan", "ask-A", supports=((owner.ref,),), rule="route/1").memory
+        stable = writer.observe("stable", "unaffected", source="public/1").memory
+        with MemoryStore(path, namespace="other") as other:
+            hidden = other.observe("hidden", "other namespace", source="private").memory
+        with MemoryStore(path, namespace="orders", read_only=True) as reader:
+            first = reader.list_memories(limit=1)
+            assert first.memories == (owner,)
+            assert first.next_sequence == owner.sequence
+            replacement = writer.observe(
+                "owner", "B", source="catalog/2", replaces=owner.ref
+            ).memory
+            second = reader.list_memories(after_sequence=first.next_sequence, limit=1)
+            assert second.memories[0].ref == plan.ref
+            assert second.memories[0].state is State.INVALIDATED
+            assert second.next_sequence == plan.sequence
+            final = reader.list_memories(after_sequence=second.next_sequence, limit=2)
+            assert [memory.ref for memory in final.memories] == [stable.ref, replacement.ref]
+            assert final.next_sequence is None
+            pages = first.memories + second.memories + final.memories
+            assert [memory.sequence for memory in pages] == sorted(
+                memory.sequence for memory in pages
+            )
+            assert [memory.key for memory in pages].count("owner") == 2
+            assert hidden.ref not in {memory.ref for memory in pages}
+            assert first.memories[0].state is State.SUPPORTED
+            assert reader.get(owner.ref).state is State.SUPERSEDED
+
+
+def test_history_and_revision_event_pages_see_commits_between_reads(tmp_path: Path) -> None:
+    path = tmp_path / "live.db"
+    with MemoryStore(path, namespace="orders") as writer:
+        owner = writer.observe("owner", "A", source="catalog/1").memory
+        plan = writer.derive("plan", "ask-A", supports=((owner.ref,),), rule="route/1").memory
+        public = writer.observe("public", "independent route", source="public/1").memory
+        with MemoryStore(path, namespace="orders", read_only=True) as reader:
+            first = reader.list_memories(include_history=True, limit=1)
+            assert first.next_sequence == owner.sequence
+            writer.retract(owner.ref, reason="Ownership withdrawn between pages.")
+            assert reader.get(plan.ref).state is State.INVALIDATED
+            event_page = reader.list_events(plan.ref, limit=1)
+            assert event_page.next_sequence is not None
+            rebuilt = writer.derive(
+                "plan",
+                "public route",
+                supports=((public.ref,),),
+                rule="route/2",
+                replaces=plan.ref,
+            ).memory
+            invalidated = reader.list_events(
+                plan.ref, after_sequence=event_page.next_sequence, limit=1
+            )
+            assert invalidated.events[0].state is State.INVALIDATED
+            assert invalidated.next_sequence is not None
+            superseded = reader.list_events(
+                plan.ref, after_sequence=invalidated.next_sequence, limit=1
+            )
+            assert superseded.events[0].state is State.SUPERSEDED
+            assert superseded.next_sequence is None
+            assert event_page.events + invalidated.events + superseded.events == reader.history(
+                plan.ref
+            )
+            seen = list(first.memories)
+            page = first
+            while page.next_sequence is not None:
+                page = reader.list_memories(
+                    include_history=True, after_sequence=page.next_sequence, limit=1
+                )
+                seen.extend(page.memories)
+            assert [memory.ref for memory in seen] == [
+                owner.ref,
+                plan.ref,
+                public.ref,
+                rebuilt.ref,
+            ]
+            assert seen[1].state is State.SUPERSEDED
+            assert len({memory.ref for memory in seen}) == len(seen)
 
 
 def test_full_database_snapshot_keeps_every_namespace_and_refuses_operational_reuse(
