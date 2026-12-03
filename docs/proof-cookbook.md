@@ -91,3 +91,58 @@ from a blocked recall by supplying that old content to a model.
 No example establishes that the underlying sources or rule are true. Omitted
 evidence can leave a wrong plan graph-supported, and invalidating a revision
 does not remove content already present in a model's context.
+
+## Counterexample: an omitted premise leaves a wrong plan supported
+
+Keep world-state correctness separate from declared-graph support. In this
+fixture, asking the current owner is an explicit application requirement.
+The second plan accidentally declares only the static policy, omitting owner
+evidence. Updating the owner cannot invalidate an edge that was never stored.
+
+```python
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from revisyn import MemoryStore, UnsupportedMemory
+
+with TemporaryDirectory() as directory:
+    world = {"owner": "team-A"}
+    with MemoryStore(Path(directory) / "memory.db", namespace="demo") as store:
+        owner = store.observe("owner", world["owner"], source="catalog/1").memory
+        policy = store.observe("policy", "ask-current-owner", source="policy/1").memory
+        complete = store.derive(
+            "complete-plan", {"ask": "team-A"},
+            supports=((owner.ref, policy.ref),), rule="route/1",
+        ).memory
+        incomplete = store.derive(
+            "incomplete-plan", {"ask": "team-A"},
+            supports=((policy.ref,),), rule="route/1",
+        ).memory
+        world["owner"] = "team-B"
+        changed = store.observe(
+            "owner", world["owner"], source="catalog/2", replaces=owner.ref
+        )
+        assert complete.ref in changed.invalidated
+        assert incomplete.ref not in changed.invalidated
+        try:
+            store.recall("complete-plan")
+        except UnsupportedMemory:
+            pass
+        else:
+            raise AssertionError("The correctly declared plan must lose support.")
+        wrong_but_supported = store.recall("incomplete-plan")
+        assert wrong_but_supported.ref == incomplete.ref
+        assert wrong_but_supported.content["ask"] != world["owner"]
+        print("Counterexample retained: incomplete provenance permits wrong reuse.")
+```
+
+The independent `world` requirement identifies the error; calling the engine's
+own support checker as the correctness oracle would not. Recomputing every
+proof in this same incomplete graph also cannot recover the missing premise.
+This is why the laboratory retains an omitted-dependency fixture instead of
+reporting graph-maintenance agreement as external-world accuracy.
+
+Application-owned ingestion and derivation rules must record all relevant
+evidence, define source freshness, and validate intended decisions against
+external requirements. Even complete declared dependencies do not prove a
+source authentic or a derivation rule sound.
