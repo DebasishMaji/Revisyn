@@ -305,6 +305,7 @@ results or evidence of production adoption.
 | [Proof cookbook](docs/proof-cookbook.md) | Runnable conjunction, surviving alternatives, explicit rebuilding, and common errors. |
 | [Operations](docs/operations.md) | Read-only operators, fail-closed startup, inspection archives, and recovery safeguards. |
 | [Runnable recipes](docs/recipes.md) | Disposable operator workflows with asserted outcomes and no source service. |
+| [Application review](docs/operations.md#application-integration-review) | Source, retrieval, and deployment evidence required outside the engine. |
 | [Laboratory](docs/laboratory.md) | The versioned ownership-transfer fixture and independent oracle. |
 | [Research gates](docs/research.md) | Prior art, missing-provenance experiments, and evaluation requirements. |
 | [Implementation](src/revisyn/store.py) | The SQLite backend and selective maintenance logic. |

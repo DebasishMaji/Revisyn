@@ -29,12 +29,12 @@ with TemporaryDirectory() as directory:
             "plan", "deploy-via-A", supports=((route.ref,),), rule="deploy/1"
         ).memory
         health = store.derive(
-            "health", "/health",
-            supports=((owner.ref, policy.ref), (public.ref,)), rule="health/1",
+            "health",
+            "/health",
+            supports=((owner.ref, policy.ref), (public.ref,)),
+            rule="health/1",
         ).memory
-        changed = store.observe(
-            "owner", "team-B", source="catalog/2", replaces=owner.ref
-        )
+        changed = store.observe("owner", "team-B", source="catalog/2", replaces=owner.ref)
         assert set(changed.invalidated) == {route.ref, plan.ref}
         assert store.recall("health").ref == health.ref
         assert store.explain(health.ref).satisfied_supports == ((public.ref,),)
@@ -45,16 +45,20 @@ with TemporaryDirectory() as directory:
         else:
             raise AssertionError("The old plan must not authorize reuse.")
 
-        assert store.get(route.ref).supports == (
-            tuple(sorted((owner.ref, policy.ref))),
-        )
+        assert store.get(route.ref).supports == (tuple(sorted((owner.ref, policy.ref))),)
         rebuilt = store.derive(
-            "route", "ask-team-B", supports=((changed.memory.ref, policy.ref),),
-            rule="route/1", replaces=route.ref,
+            "route",
+            "ask-team-B",
+            supports=((changed.memory.ref, policy.ref),),
+            rule="route/1",
+            replaces=route.ref,
         ).memory
         replacement = store.derive(
-            "plan", "deploy-via-B", supports=((rebuilt.ref,),),
-            rule="deploy/1", replaces=plan.ref,
+            "plan",
+            "deploy-via-B",
+            supports=((rebuilt.ref,),),
+            rule="deploy/1",
+            replaces=plan.ref,
         ).memory
         assert store.recall("plan").ref == replacement.ref
 
@@ -111,17 +115,19 @@ with TemporaryDirectory() as directory:
         owner = store.observe("owner", world["owner"], source="catalog/1").memory
         policy = store.observe("policy", "ask-current-owner", source="policy/1").memory
         complete = store.derive(
-            "complete-plan", {"ask": "team-A"},
-            supports=((owner.ref, policy.ref),), rule="route/1",
+            "complete-plan",
+            {"ask": "team-A"},
+            supports=((owner.ref, policy.ref),),
+            rule="route/1",
         ).memory
         incomplete = store.derive(
-            "incomplete-plan", {"ask": "team-A"},
-            supports=((policy.ref,),), rule="route/1",
+            "incomplete-plan",
+            {"ask": "team-A"},
+            supports=((policy.ref,),),
+            rule="route/1",
         ).memory
         world["owner"] = "team-B"
-        changed = store.observe(
-            "owner", world["owner"], source="catalog/2", replaces=owner.ref
-        )
+        changed = store.observe("owner", world["owner"], source="catalog/2", replaces=owner.ref)
         assert complete.ref in changed.invalidated
         assert incomplete.ref not in changed.invalidated
         try:

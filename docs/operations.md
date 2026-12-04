@@ -237,3 +237,34 @@ and snapshot failures. Protect plaintext databases and sidecars with access
 control and encryption at rest. Define archive retention and audit export
 externally; retraction preserves history and is not data erasure. These
 safeguards do not establish regulatory compliance or production adoption.
+
+## Application integration review
+
+Review the ingestion/retrieval application and its actual evidence sources,
+not only the graph engine. For each row, retain a synthetic scenario, expected
+world-state decision, returned references, and the observed reuse outcome.
+Engine agreement alone cannot establish that the source graph is complete.
+
+| Boundary | Acceptance evidence to collect |
+|---|---|
+| Source authority | Define who authenticates each source, how freshness is established, and how duplicate/out-of-order updates are handled. A provenance label does none of these. |
+| Declared dependencies | Include every premise the decision needs. Retain an omitted-dependency negative control and a world-state oracle independent of engine traversal. |
+| Alternatives | Losing one AND premise blocks its clause; a separate complete OR proof may survive without unnecessarily invalidating its descendants. |
+| Replacement identity | Even identical content gets a new reference. Old proofs do not silently substitute it, and derived plans are rebuilt explicitly. |
+| Concurrent ingestion | A stale `replaces` reference fails without overwriting another writer. Re-read and apply source policy rather than blindly retrying the old payload. |
+| Operational retrieval | Guard reuse with `recall` or `recall_many`; missing/unsupported results never fall back to historical content or cached model context. |
+| Saved decisions | Check exact references when the application requires specific revisions. A supported newer head is not necessarily the saved plan's evidence. |
+| Read-to-action gap | Exercise an evidence update after retrieval but before action. The application must define its consequence policy; a read transaction supplies no action-spanning lease. |
+| Namespace and ownership | Namespace/key selection is trusted configuration, not authorization. Create each connection in its owning process/thread and enforce external access controls. |
+| Storage and archives | Missing live state fails closed; old snapshots cannot authorize recall. Retention/erasure obligations include full-database archives and prior model context outside the SDK. |
+
+Use the [proof cookbook](proof-cookbook.md) and
+[batch decision recipe](recipes.md#build-a-decision-from-one-batch-then-reject-stale-reuse)
+as controlled starting traces. Their success does not authenticate a source,
+validate a named rule, or establish that a live application's dependency graph
+is complete.
+
+Document unresolved evidence delays, payload/graph limits, and action-boundary
+assumptions explicitly. This alpha does not provide automatic dependency
+extraction, source-checkpoint atomicity, distributed storage, model erasure, or
+snapshot promotion. An accepted deployment is not proof of algorithmic novelty.

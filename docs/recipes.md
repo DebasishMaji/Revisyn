@@ -26,8 +26,14 @@ from revisyn import MemoryStore
 def diagnose(path, *options):
     result = subprocess.run(
         [
-            sys.executable, "-m", "revisyn", "status", str(path),
-            "--namespace", "demo", *options,
+            sys.executable,
+            "-m",
+            "revisyn",
+            "status",
+            str(path),
+            "--namespace",
+            "demo",
+            *options,
         ],
         capture_output=True,
         text=True,
@@ -86,24 +92,23 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from revisyn import (
-    MemoryNotFound, MemoryStore, RevisionConflict, UnsupportedMemory,
+    MemoryNotFound,
+    MemoryStore,
+    RevisionConflict,
+    UnsupportedMemory,
 )
 
 with TemporaryDirectory() as directory:
     path = Path(directory) / "memory.db"
     with MemoryStore(path, namespace="demo") as writer:
         owner = writer.observe("owner", "team-A", source="catalog/1").memory
-        plan = writer.derive(
-            "plan", "ask-team-A", supports=((owner.ref,),), rule="route/1"
-        ).memory
+        plan = writer.derive("plan", "ask-team-A", supports=((owner.ref,),), rule="route/1").memory
         expected = (owner.ref, plan.ref)
         with MemoryStore(path, namespace="demo", read_only=True) as reader:
             batch = reader.recall_many(("owner", "plan"))
             assert tuple(memory.ref for memory in batch) == expected
             assert batch[1].supports == ((batch[0].ref,),)
-            changed = writer.observe(
-                "owner", "team-B", source="catalog/2", replaces=owner.ref
-            )
+            changed = writer.observe("owner", "team-B", source="catalog/2", replaces=owner.ref)
             try:
                 reader.recall_many(("owner", "plan"))
             except UnsupportedMemory:
@@ -156,10 +161,7 @@ def matches_receipt(path, receipt):
     with path.open("rb") as stream:
         for chunk in iter(lambda: stream.read(1024 * 1024), b""):
             digest.update(chunk)
-    return (
-        path.stat().st_size == receipt["size_bytes"]
-        and digest.hexdigest() == receipt["sha256"]
-    )
+    return path.stat().st_size == receipt["size_bytes"] and digest.hexdigest() == receipt["sha256"]
 
 
 with TemporaryDirectory() as directory:

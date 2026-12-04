@@ -2,8 +2,9 @@
 
 The goal is an auditable reuse gate for evidence-dependent memory, not automatic
 truth discovery or an all-purpose memory platform. Current functionality and
-evidence are described in the [README](README.md); the work below is proposed or
-in progress, **not already delivered**.
+evidence are described in the [README](README.md). Rows below distinguish
+published starting resources from remaining proposals; an issue link alone
+does not mean work is delivered.
 
 Issue threads are the source of truth for status, assignees, design decisions,
 and linked pull requests. These stages express priorities, not release dates,
@@ -13,15 +14,19 @@ mandatory dependencies, or promises that every proposal will merge.
 
 | Opportunity | Starting point |
 |---|---|
-| [AND/OR troubleshooting cookbook](https://github.com/DebasishMaji/Revisyn/issues/1) | Small, runnable documentation recipes; good first issue. |
+| [AND/OR troubleshooting cookbook](https://github.com/DebasishMaji/Revisyn/issues/1) | Published [proof cookbook](docs/proof-cookbook.md), including an omitted-premise negative control. |
 | [Literal-percent/Unicode path coverage](https://github.com/DebasishMaji/Revisyn/issues/2) | Preserve recall freshness and archive restrictions at unusual paths; good first issue. |
-| [Batch-retrieval decision recipe](https://github.com/DebasishMaji/Revisyn/issues/5) | A consistent read is not an evidence lease or semantic agreement; good first issue. |
-| [Pagination under changing heads](https://github.com/DebasishMaji/Revisyn/issues/6) | Deterministic interleaving and creation-sequence cursor behavior. |
-| [Focused macOS storage CI](https://github.com/DebasishMaji/Revisyn/issues/8) | Continuous coverage beyond the existing Linux matrix. |
+| [Batch-retrieval decision recipe](https://github.com/DebasishMaji/Revisyn/issues/5) | Published [batch decision walkthrough](docs/recipes.md#build-a-decision-from-one-batch-then-reject-stale-reuse); it does not imply an evidence lease or semantic agreement. |
+| [Pagination under changing heads](https://github.com/DebasishMaji/Revisyn/issues/6) | Deterministic two-connection head/history/event interleaving cases now live in `tests/test_operations.py`. |
+| [Focused macOS storage CI](https://github.com/DebasishMaji/Revisyn/issues/8) | A Python 3.12 storage/crash job is configured; consult actual workflow results rather than assuming a platform pass. |
 
 Evidence gate: examples must use guarded recall, not historical audit as a
 fallback. Regressions must preserve immutable references, namespace scope,
 per-call read consistency, and inspection-only snapshot restrictions.
+
+Use the [application integration review](docs/operations.md#application-integration-review)
+to record remaining source/decision assumptions. The core also rejects
+nonregular database paths and nonboolean historical-audit flags.
 
 ## 2. Strengthen independent correctness and scaling evidence
 
