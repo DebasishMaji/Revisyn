@@ -162,6 +162,92 @@ def test_cascade_failure_rolls_back_the_entire_replacement(store, monkeypatch):
     assert store.recall("child").ref == child.ref
 
 
+@pytest.mark.parametrize("failure_key", ["left", "bottom"])
+def test_sqlite_full_during_cascade_rolls_back_proofs_heads_and_history(
+    tmp_path, monkeypatch, failure_key
+):
+    path = tmp_path / "memory.sqlite3"
+    with MemoryStore(path, namespace="deployment") as store:
+        root, independent = fact(store, "root"), fact(store, "independent")
+        left = store.derive("left", 1, supports=((root.ref,),), rule="left/1").memory
+        right = store.derive("right", 2, supports=((root.ref,),), rule="right/1").memory
+        bottom = store.derive("bottom", 3, supports=((left.ref, right.ref),), rule="join/1").memory
+        alternative = store.derive(
+            "alternative", 4, supports=((root.ref,), (independent.ref,)), rule="choice/1"
+        ).memory
+        unaffected = store.derive(
+            "unaffected", 5, supports=((independent.ref,),), rule="independent/1"
+        ).memory
+        before = store.memories(include_history=True)
+        histories = {memory.ref: store.history(memory.ref) for memory in before}
+
+        def tables(memory):
+            return {
+                table: tuple(
+                    tuple(row)
+                    for row in memory._connection.execute(f"SELECT * FROM {table} ORDER BY rowid")
+                )
+                for table in ("memories", "heads", "supports", "events", "sqlite_sequence")
+            }
+
+        persisted = tables(store)
+        db = store._connection
+        original_limit = db.execute("PRAGMA max_page_count").fetchone()[0]
+        page_size = db.execute("PRAGMA page_size").fetchone()[0]
+        original_event = store._event
+        attempts = []
+
+        def exhaust_at_invalidation(ref, state, reason, now, **kwargs):
+            if state is State.INVALIDATED and store._load(ref).key == failure_key:
+                assert db.in_transaction
+                assert store._head("root") != root.ref
+                assert store._load(root.ref).state is State.SUPERSEDED
+                assert store._load(left.ref).state is State.INVALIDATED
+                if failure_key == "bottom":
+                    assert store._load(right.ref).state is State.INVALIDATED
+                pages = db.execute("PRAGMA page_count").fetchone()[0]
+                assert pages * page_size <= 256 * 1024
+                assert db.execute(f"PRAGMA max_page_count = {pages}").fetchone()[0] == pages
+                attempts.append(ref)
+                # A single event larger than the capped database must allocate new pages.
+                reason = "x" * (page_size * (pages + 1))
+            original_event(ref, state, reason, now, **kwargs)
+
+        with monkeypatch.context() as faults:
+            faults.setattr(store, "_event", exhaust_at_invalidation)
+            try:
+                with pytest.raises(sqlite3.OperationalError) as failure:
+                    store.observe("root", "replacement", source="source/2", replaces=root.ref)
+            finally:
+                db.execute(f"PRAGMA max_page_count = {original_limit}")
+        assert failure.value.sqlite_errorcode == sqlite3.SQLITE_FULL
+        assert attempts == [left.ref if failure_key == "left" else bottom.ref]
+        assert not db.in_transaction
+        assert tables(store) == persisted
+        assert store.memories(include_history=True) == before
+        assert {memory.ref: store.history(memory.ref) for memory in before} == histories
+
+    with MemoryStore(path, namespace="deployment", require_existing=True) as restarted:
+        assert tables(restarted) == persisted
+        assert restarted.memories(include_history=True) == before
+        assert tuple(restarted.recall(memory.key) for memory in before) == before
+        assert {memory.ref: restarted.history(memory.ref) for memory in before} == histories
+        change = restarted.observe("root", "replacement", source="source/2", replaces=root.ref)
+        assert change.invalidated == (left.ref, right.ref, bottom.ref)
+        assert change.preserved == (alternative.ref,)
+        assert restarted.recall("root") == change.memory
+        assert restarted.get(root.ref).state is State.SUPERSEDED
+        for memory in (left, right, bottom):
+            assert restarted.get(memory.ref).state is State.INVALIDATED
+            assert restarted.get(memory.ref).supports == memory.supports
+            assert restarted.get(memory.ref).content == memory.content
+            with pytest.raises(UnsupportedMemory):
+                restarted.recall(memory.key)
+        for memory in (independent, alternative, unaffected):
+            assert restarted.recall(memory.key) == memory
+            assert restarted.history(memory.ref) == histories[memory.ref]
+
+
 def test_revision_preconditions_prevent_lost_updates_and_kind_changes(store):
     root = fact(store, "root")
     other = fact(store, "other")
