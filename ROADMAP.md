@@ -61,10 +61,14 @@ The [enterprise scenarios](docs/enterprise-scenarios.md) and rule/citation
 examples are published starting resources, not implementations of the proposals
 below. Check live assignees, design discussion, and linked PRs before coding.
 
+The [bounded AND/OR DOT example](examples/proof_graphviz.py) is now published
+for [#11](https://github.com/DebasishMaji/Revisyn/issues/11), pending issue
+review. Rendering caps do not bound the upstream explanation read.
+
 | Contribution area | Open proposals |
 |---|---|
 | Documentation entry points | [Retention inventory #9](https://github.com/DebasishMaji/Revisyn/issues/9), [CLI JSON reference #10](https://github.com/DebasishMaji/Revisyn/issues/10) |
-| Graph inspection and auditing | [AND/OR DOT export #11](https://github.com/DebasishMaji/Revisyn/issues/11), [independent semantic auditor #20](https://github.com/DebasishMaji/Revisyn/issues/20) |
+| Graph inspection and auditing | [AND/OR DOT export #11](https://github.com/DebasishMaji/Revisyn/issues/11) (implementation published; review), [independent semantic auditor #20](https://github.com/DebasishMaji/Revisyn/issues/20) |
 | Application policy and graph integration | [Evidence freshness #12](https://github.com/DebasishMaji/Revisyn/issues/12), [LangGraph bundle retrieval #13](https://github.com/DebasishMaji/Revisyn/issues/13), [access-review revocation #14](https://github.com/DebasishMaji/Revisyn/issues/14) |
 | Storage failure and concurrency evidence | [SQLite write exhaustion #15](https://github.com/DebasishMaji/Revisyn/issues/15), [multiprocess batch recall #16](https://github.com/DebasishMaji/Revisyn/issues/16) |
 | Compatibility evidence | [Downstream wheel typing #17](https://github.com/DebasishMaji/Revisyn/issues/17), [optional dependency floors #18](https://github.com/DebasishMaji/Revisyn/issues/18), [Python 3.14 assessment #19](https://github.com/DebasishMaji/Revisyn/issues/19) |

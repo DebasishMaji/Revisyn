@@ -330,7 +330,7 @@ results or evidence of production adoption.
 | [LangGraph integration](docs/langgraph.md) | Exposed keys, guarded tool responses, graph gates, and ownership constraints. |
 | [Semantics](docs/semantics.md) | Revisions, transactions, support propagation, history, and failure behavior. |
 | [Enterprise scenarios](docs/enterprise-scenarios.md) | Release-review architecture, configuration versions, exact-reference checkpoints, concurrent writers, and reviewer withdrawal. |
-| [Proof cookbook](docs/proof-cookbook.md) | Runnable conjunction, surviving alternatives, explicit rebuilding, and common errors. |
+| [Proof cookbook](docs/proof-cookbook.md) | Runnable conjunction, surviving alternatives, bounded offline AND/OR diagrams, explicit rebuilding, and common errors. |
 | [Operations](docs/operations.md) | Read-only operators, fail-closed startup, inspection archives, and recovery safeguards. |
 | [Runnable recipes](docs/recipes.md) | Disposable operator workflows with asserted outcomes and no source service. |
 | [Application review](docs/operations.md#application-integration-review) | Source, retrieval, and deployment evidence required outside the engine. |

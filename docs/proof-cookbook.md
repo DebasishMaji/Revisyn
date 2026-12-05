@@ -82,6 +82,64 @@ Use `recall` as the operational reuse gate. `get` and `explain` above are audit
 calls: historical payloads remain readable after invalidation. Do not recover
 from a blocked recall by supplying that old content to a model.
 
+## Offline AND/OR proof diagrams
+
+[proof_graphviz.py](../examples/proof_graphviz.py) emits DOT text using only
+the standard library and Revisyn. Run its isolated example:
+
+```sh
+uv run python examples/proof_graphviz.py --demo
+```
+
+The demo joins two branches that depend on the same owner revision. Replacing
+that owner invalidates both branches and their shared descendant, while an
+independent public-contract alternative keeps the final plan supported. The
+old superseded owner remains in the proof; the replacement is not substituted.
+
+Or audit a trusted existing database without creating or migrating it:
+
+```sh
+uv run python examples/proof_graphviz.py /srv/agent/memory.sqlite3 \
+  --namespace deployment --key release-plan --max-nodes 100 --max-edges 200
+```
+
+`--key` selects a current head before a separate `explain` transaction; that
+reference can become historical between the two reads. `--reference-id`
+instead selects an exact revision, including unsupported historical revisions.
+An archive or cached `Explanation` reflects its captured read view, not later
+changes. Namespace selection is trusted configuration, not authorization.
+
+Every diamond is a complete AND clause; its outgoing edge identifies its OR
+alternative at the conclusion. Shared ancestors have one node per revision.
+Revision colors separately show supported (green), invalidated (red),
+retracted (orange), or superseded (gray) lifecycle state. Clause colors describe
+premise satisfaction, **not conclusion usability**: a withdrawn conclusion
+can have green clauses and still be unusable.
+
+Node budgets include revision and clause nodes; edge budgets include every
+premise-to-clause and clause-to-conclusion edge. Expansion is breadth first
+in the supplied clause order. A clause that does not fit is omitted in full,
+and the graph title says **PARTIAL**. Missing clauses are not failed proofs;
+never infer unsupportedness from omitted edges. A truncated ancestor's state
+still comes from the full supplied explanation, not the displayed subgraph.
+
+These are rendering caps only. `MemoryStore.explain` still loads the entire
+ancestry and event history in one read transaction; this example is not a
+bounded-memory or bounded-time database exporter.
+
+Default labels use local opaque IDs, kind, and lifecycle state. Content,
+timestamps, revision IDs, and event reasons are never included. The explicit
+`--include-metadata` option adds namespace, logical keys and source/rule names
+with a stderr privacy warning; these can be sensitive. Topology and support
+state can also reveal information. Labels are quoted, not HTML labels.
+
+DOT goes to stdout; errors go to stderr with exit 1, invalid arguments exit 2.
+Graphviz is optional and is never imported or executed by the example. If you
+choose to render locally, review the data before sharing the diagram. Neither
+a complete graph nor a supported label proves truth, source authentication,
+complete provenance, or permission to reuse a plan. Use the operational recall
+gate and application policy at the action boundary.
+
 ## Interpret common errors
 
 | Error | What to check |
