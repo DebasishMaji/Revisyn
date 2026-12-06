@@ -158,6 +158,10 @@ The graph cannot reveal an assumption that the application did not declare.
 Nor can the store establish whether a declared proof is semantically adequate,
 whether a source is fresh, or whether the world changed without an observation.
 
+The [injected-clock freshness example](evidence-freshness.md) shows one explicit
+application expiry/refresh policy, including failed refreshes and clock rollback,
+without adding timers or leases to the core.
+
 Revocation is not erasure. It preserves old content for audit, does not remove
 knowledge from model weights or an existing prompt, and does not invalidate
 external caches. A successful read is a snapshot, not a lock across later model
