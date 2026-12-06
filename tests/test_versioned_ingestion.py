@@ -1,9 +1,14 @@
+import runpy
 from pathlib import Path
 
 import pytest
 
-from examples.versioned_ingestion import SourceEvent, commit, demonstrate, stage
 from revisyn import MemoryStore, RevisionConflict, UnsupportedMemory
+
+EXAMPLE = Path(__file__).resolve().parents[1] / "examples" / "versioned_ingestion.py"
+ingestion = runpy.run_path(str(EXAMPLE))
+SourceEvent = ingestion["SourceEvent"]
+stage, commit, demonstrate = ingestion["stage"], ingestion["commit"], ingestion["demonstrate"]
 
 
 def test_duplicate_or_out_of_order_events_do_not_replace_a_supported_plan(tmp_path: Path) -> None:
