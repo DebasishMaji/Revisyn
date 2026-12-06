@@ -1,9 +1,13 @@
+import runpy
 from pathlib import Path
 
 import pytest
 
-from examples.policy_revocation import PolicyTable, demonstrate
 from revisyn import MemoryStore, State, UnsupportedMemory
+
+EXAMPLE = Path(__file__).resolve().parents[1] / "examples" / "policy_revocation.py"
+policy = runpy.run_path(str(EXAMPLE))
+PolicyTable, demonstrate = policy["PolicyTable"], policy["demonstrate"]
 
 
 @pytest.mark.parametrize(
