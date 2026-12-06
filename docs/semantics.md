@@ -80,6 +80,10 @@ Batch size is application-controlled; there is no record-count or time budget.
 requires its current `MemoryRef` in `replaces`. The kind cannot change. A stale
 reference fails rather than overwriting a concurrent writer's update.
 
+The [versioned-ingestion example](versioned-ingestion.md) works through
+application-owned duplicate/out-of-order policy and two staged writers,
+including an explicit source-policy decision after a stale-reference conflict.
+
 Replacement creates a new revision, changes the key head, supersedes the old
 revision, propagates lost support, and records events in one write transaction.
 Every alternative premise must exist, and at least one complete proof must
