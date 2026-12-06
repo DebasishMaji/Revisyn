@@ -240,6 +240,10 @@ control and encryption at rest. Define archive retention and audit export
 externally; retraction preserves history and is not data erasure. These
 safeguards do not establish regulatory compliance or production adoption.
 
+These boundaries also apply to exports, framework checkpoints, and model-visible
+context. See the [content-lifecycle inventory](content-lifecycle.md) for the
+surfaces retained after retraction and application-owned access/retention checks.
+
 ## Application integration review
 
 Review the ingestion/retrieval application and its actual evidence sources,
