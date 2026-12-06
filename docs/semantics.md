@@ -88,6 +88,10 @@ distributed lease; caller-owned tuples are not retroactively updated.
 requires its current `MemoryRef` in `replaces`. The kind cannot change. A stale
 reference fails rather than overwriting a concurrent writer's update.
 
+The [versioned-ingestion example](versioned-ingestion.md) works through
+application-owned duplicate/out-of-order policy and two staged writers,
+including an explicit source-policy decision after a stale-reference conflict.
+
 Replacement creates a new revision, changes the key head, supersedes the old
 revision, propagates lost support, and records events in one write transaction.
 Every alternative premise must exist, and at least one complete proof must
@@ -165,6 +169,10 @@ and why old memory state cannot safely be promoted as current evidence.
 The graph cannot reveal an assumption that the application did not declare.
 Nor can the store establish whether a declared proof is semantically adequate,
 whether a source is fresh, or whether the world changed without an observation.
+
+The [injected-clock freshness example](evidence-freshness.md) shows one explicit
+application expiry/refresh policy, including failed refreshes and clock rollback,
+without adding timers or leases to the core.
 
 Revocation is not erasure. It preserves old content for audit, does not remove
 knowledge from model weights or an existing prompt, and does not invalidate

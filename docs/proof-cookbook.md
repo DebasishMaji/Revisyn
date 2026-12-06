@@ -210,3 +210,7 @@ Application-owned ingestion and derivation rules must record all relevant
 evidence, define source freshness, and validate intended decisions against
 external requirements. Even complete declared dependencies do not prove a
 source authentic or a derivation rule sound.
+
+The [policy-revocation walkthrough](policy-revocation.md) applies these same
+boundaries to synthetic access-review plans, with complete AND/OR proofs and an
+independent application policy table.

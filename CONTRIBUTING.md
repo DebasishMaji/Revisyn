@@ -88,7 +88,13 @@ Contributions are licensed under Apache 2.0. Keep credentials and personal data
 out of fixtures, provenance labels, and screenshots.
 
 CI runs the complete checks and wheel exercises on Linux with Python
-3.11/3.12/3.13. A separate `macos-latest` job runs operations, crash-recovery, and spawned
+3.11/3.12/3.13. The Python 3.11 job also uses the lockfile's mypy version to
+check valid and deliberately invalid downstream consumers against the installed
+core wheel, outside the checkout and without LangGraph. It verifies `py.typed`,
+exact-reference recall, typed batch retrieval, and rejection of a bare-string
+expected reference; this is not coverage of every type checker or Python
+version. The checker version is logged.
+A separate `macos-latest` job runs operations, crash-recovery, and spawned
 batch-consistency tests on Python 3.12, without the optional integration extra,
 under a 10-minute job timeout. That is targeted hosted-runner coverage, not a
 claim about every macOS/Python or filesystem combination. Platform failures
