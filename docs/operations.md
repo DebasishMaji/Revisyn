@@ -130,6 +130,8 @@ prove evidence fresh, a rule sound, or provenance complete.
 Commands emit JSON on stdout. Operational errors exit 1 with stderr; argument
 errors exit 2; failed structural checks emit `healthy=false` JSON and exit 3.
 Operator commands never bootstrap a missing file.
+See [versioned CLI JSON examples](cli-json.md) for full reports and a reproducible
+synthetic store.
 
 ## Full-database inspection snapshots
 
