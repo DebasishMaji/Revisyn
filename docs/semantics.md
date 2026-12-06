@@ -74,6 +74,14 @@ read view does not establish that the memories agree semantically, infer omitted
 dependencies, or lock evidence across a subsequent external action.
 Batch size is application-controlled; there is no record-count or time budget.
 
+The spawned reader/writer regression in `tests/test_multiprocess_batch.py`
+pins a reader after its first batch member, commits an evidence replacement in
+a separate owner process, and verifies the old complete batch survives while a
+fresh call rejects the invalidated plan. After an explicit rebuild, another
+fresh call sees the new matching references. The bounded pipe-synchronized
+scenario is local SQLite contract coverage, not a throughput benchmark or a
+distributed lease; caller-owned tuples are not retroactively updated.
+
 ## Creation and replacement
 
 `observe` creates a fact; `derive` creates a derived memory. An existing key

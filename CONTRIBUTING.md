@@ -88,8 +88,8 @@ Contributions are licensed under Apache 2.0. Keep credentials and personal data
 out of fixtures, provenance labels, and screenshots.
 
 CI runs the complete checks and wheel exercises on Linux with Python
-3.11/3.12/3.13. A separate `macos-latest` job runs only operations and
-crash-recovery tests on Python 3.12, without the optional integration extra,
+3.11/3.12/3.13. A separate `macos-latest` job runs operations, crash-recovery, and spawned
+batch-consistency tests on Python 3.12, without the optional integration extra,
 under a 10-minute job timeout. That is targeted hosted-runner coverage, not a
 claim about every macOS/Python or filesystem combination. Platform failures
 need evidence, not broad skips or `continue-on-error`.
