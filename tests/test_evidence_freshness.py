@@ -1,9 +1,14 @@
+import runpy
 from pathlib import Path
 
 import pytest
 
-from examples.evidence_freshness import AcceptedObservation, FreshnessGate, demonstrate
 from revisyn import MemoryStore, State, UnsupportedMemory
+
+EXAMPLE = Path(__file__).resolve().parents[1] / "examples" / "evidence_freshness.py"
+freshness = runpy.run_path(str(EXAMPLE))
+AcceptedObservation, FreshnessGate = freshness["AcceptedObservation"], freshness["FreshnessGate"]
+demonstrate = freshness["demonstrate"]
 
 
 def test_expiry_boundary_and_duplicate_or_failed_refresh_do_not_extend_validity(
