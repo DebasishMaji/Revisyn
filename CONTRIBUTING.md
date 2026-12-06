@@ -94,8 +94,8 @@ core wheel, outside the checkout and without LangGraph. It verifies `py.typed`,
 exact-reference recall, typed batch retrieval, and rejection of a bare-string
 expected reference; this is not coverage of every type checker or Python
 version. The checker version is logged.
-A separate `macos-latest` job runs only operations and
-crash-recovery tests on Python 3.12, without the optional integration extra,
+A separate `macos-latest` job runs operations, crash-recovery, and spawned
+batch-consistency tests on Python 3.12, without the optional integration extra,
 under a 10-minute job timeout. That is targeted hosted-runner coverage, not a
 claim about every macOS/Python or filesystem combination. Platform failures
 need evidence, not broad skips or `continue-on-error`.
