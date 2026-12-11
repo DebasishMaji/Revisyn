@@ -662,3 +662,180 @@ def test_selective_updates_match_an_independent_full_proof_recomputation(store, 
             assert (memory.state is State.SUPPORTED) == supported, memory.key
     with sqlite3.connect(store.path) as database:
         assert database.execute("PRAGMA foreign_key_check").fetchall() == []
+
+
+@pytest.mark.parametrize("seed", [0, 7, 42])
+def test_mixed_revision_histories_match_an_independent_immutable_proof_model(store, seed):
+    rng = random.Random(seed)
+    revisions, references, heads, superseded, withdrawn, trace = {}, {}, {}, {}, set(), []
+
+    def supported_revisions():
+        available = {
+            revision
+            for revision, node in revisions.items()
+            if node["kind"] is Kind.FACT
+            and revision not in superseded
+            and revision not in withdrawn
+        }
+        while True:
+            expanded = available | {
+                revision
+                for revision, node in revisions.items()
+                if revision not in superseded
+                and revision not in withdrawn
+                and any(all(parent in available for parent in clause) for clause in node["proofs"])
+            }
+            if expanded == available:
+                return available
+            available = expanded
+
+    def verify():
+        expected = supported_revisions()
+        context = f"seed={seed}, operations={trace}"
+        assert {memory.ref for memory in store.memories(include_history=True)} == set(
+            references.values()
+        ), context
+        assert {memory.key: memory.ref for memory in store.memories()} == {
+            key: references[revision] for key, revision in heads.items()
+        }, context
+        for revision, node in revisions.items():
+            memory = store.get(references[revision])
+            state = (
+                State.SUPERSEDED
+                if revision in superseded
+                else State.RETRACTED
+                if revision in withdrawn
+                else State.SUPPORTED
+                if revision in expected
+                else State.INVALIDATED
+            )
+            assert memory.state is state, (context, revision, node["key"], state)
+            assert (memory.key, memory.kind, memory.content, memory.source) == (
+                node["key"],
+                node["kind"],
+                node["content"],
+                node["source"],
+            ), context
+            assert memory.supports == tuple(
+                tuple(sorted(references[parent] for parent in clause)) for clause in node["proofs"]
+            ), context
+            assert memory.superseded_by == references.get(superseded.get(revision)), context
+        for key, revision in heads.items():
+            if revision in expected:
+                assert store.recall(key).ref == references[revision], context
+            else:
+                with pytest.raises(UnsupportedMemory):
+                    store.recall(key)
+
+    def write(key, content, proofs=()):
+        previous = heads.get(key)
+        expected_ref = references.get(previous)
+        source = f"synthetic/{len(revisions)}"
+        if proofs:
+            memory = store.derive(
+                key,
+                content,
+                supports=tuple(tuple(references[parent] for parent in clause) for clause in proofs),
+                rule=source,
+                replaces=expected_ref,
+            ).memory
+        else:
+            memory = store.observe(key, content, source=source, replaces=expected_ref).memory
+        revision = len(revisions)
+        revisions[revision] = {
+            "key": key,
+            "kind": Kind.DERIVED if proofs else Kind.FACT,
+            "content": content,
+            "source": source,
+            "proofs": proofs,
+        }
+        references[revision] = memory.ref
+        heads[key] = revision
+        if previous is not None:
+            superseded[previous] = revision
+        trace.append(("write", key, revision, proofs))
+        verify()
+        return revision
+
+    def snapshot():
+        return (
+            store.memories(),
+            store.memories(include_history=True),
+            tuple((reference, store.history(reference)) for reference in references.values()),
+            {
+                table: tuple(
+                    tuple(row)
+                    for row in store._connection.execute(f"SELECT * FROM {table} ORDER BY rowid")
+                )
+                for table in ("memories", "heads", "supports", "events", "sqlite_sequence")
+            },
+        )
+
+    roots = [write(f"root-{index}", f"version-0/{index}") for index in range(4)]
+    independent = write("manual", "unchanged")
+    conjunction = write("conjunction", "both", ((roots[0], roots[1]),))
+    alternative = write("alternative", "either", ((roots[0],), (roots[2],)))
+    shared = write("shared", "joined", ((conjunction, alternative),))
+    write("descendant", "reuse", ((shared,),))
+    omitted = write("omitted-owner", "version-0/0", ((independent,),))
+    write("omitted-child", "unchanged", ((omitted,),))
+    for index in range(8):
+        parents = rng.sample(list(revisions), 3)
+        proofs = ((parents[0], parents[1]), (parents[2],))
+        write(f"generated-{index}", f"generated/{index}", proofs)
+    independent_history = store.history(references[independent])
+
+    for round_number in range(4):
+        root_index = 0 if round_number == 0 else rng.randrange(len(roots))
+        key = f"root-{root_index}"
+        old_root = heads[key]
+        store.retract(references[old_root], reason="Synthetic source withdrawal.")
+        withdrawn.add(old_root)
+        trace.append(("withdraw", old_root))
+        verify()
+        roots[root_index] = write(key, f"reobserved/{round_number}")
+
+        replaced_index = (root_index + 1) % len(roots)
+        roots[replaced_index] = write(f"root-{replaced_index}", f"replaced/{round_number}")
+        assert old_root in withdrawn and old_root in superseded
+        assert store.get(references[conjunction]).supports == (
+            tuple(sorted((references[0], references[1]))),
+        )
+
+        chosen = rng.sample(roots + [independent], 3)
+        generated_key = f"generated-{rng.randrange(8)}"
+        write(generated_key, f"rebuilt/{round_number}", ((chosen[0], chosen[1]), (chosen[2],)))
+        write("conjunction", f"new-both/{round_number}", ((roots[0], roots[1]),))
+        write("alternative", f"new-either/{round_number}", ((roots[0],), (roots[2],)))
+        write("shared", f"new-join/{round_number}", ((heads["conjunction"], heads["alternative"]),))
+        write("descendant", f"new-reuse/{round_number}", ((heads["shared"],),))
+
+        for bad_key in ("failed-create", "conjunction"):
+            before = snapshot()
+            with pytest.raises(UnsupportedMemory, match="survives"):
+                store.derive(
+                    bad_key,
+                    "must-not-persist",
+                    supports=((references[old_root],),),
+                    rule="unsupported/1",
+                    replaces=references[heads[bad_key]] if bad_key in heads else None,
+                )
+            assert snapshot() == before, f"seed={seed}, operations={trace}, failed={bad_key}"
+            verify()
+        with pytest.raises(MemoryNotFound):
+            store.inspect_current("failed-create")
+
+        before = snapshot()
+        with pytest.raises(UnsupportedMemory, match="survives"):
+            store.derive(
+                "omitted-owner",
+                "self-justified-replacement",
+                supports=((references[omitted],),),
+                rule="unsupported-self/1",
+                replaces=references[omitted],
+            )
+        assert snapshot() == before, f"seed={seed}, operations={trace}, failed=self-replacement"
+        verify()
+        assert store.history(references[independent]) == independent_history
+        assert store.recall("omitted-owner").content != store.recall("root-0").content
+        assert store.recall("omitted-child").state is State.SUPPORTED
