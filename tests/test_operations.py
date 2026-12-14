@@ -9,6 +9,7 @@ import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from urllib.parse import unquote
 
 import pytest
 
@@ -272,6 +273,89 @@ def test_read_only_recall_is_fresh_and_all_mutations_are_rejected(tmp_path: Path
     with MemoryStore(path, namespace="orders", read_only=True) as reader:
         reader.status()
     assert path.read_bytes() == before
+
+
+@pytest.mark.parametrize("filename", ["memory%2Fname.db", "memory%25name.db", "memory%3F%23.db"])
+@pytest.mark.parametrize("change", ["replace", "retract"])
+def test_literal_percent_paths_in_unicode_directories_preserve_live_and_snapshot_identity(
+    tmp_path: Path, filename: str, change: str
+) -> None:
+    directory = tmp_path / "evidence-\u8a3c\u62e0-\u00e9"
+    archive_directory = directory / "audit-\u03b1"
+    archive_directory.mkdir(parents=True)
+    path = directory / filename
+    target = archive_directory / "capture%2Fresult%25%3F%23.db"
+    decoded_paths = (directory / unquote(filename), archive_directory / unquote(target.name))
+    for decoded in decoded_paths:
+        decoded.parent.mkdir(parents=True, exist_ok=True)
+
+    with MemoryStore(path, namespace="orders") as store:
+        fact = store.observe("owner", {"team": "A"}, source="catalog/1").memory
+        plan = store.derive(
+            "plan", {"route_to": "A"}, supports=((fact.ref,),), rule="route/1"
+        ).memory
+
+    with MemoryStore(path, namespace="orders", require_existing=True) as writer:
+        assert writer.recall("owner") == fact
+        assert writer.recall("plan") == plan
+        with MemoryStore(path, namespace="orders", read_only=True, require_existing=True) as reader:
+            assert reader.recall("plan", expected_ref=plan.ref) == plan
+            inspected = cli(
+                "inspect", str(path), "--namespace", "orders", "--key", "plan", "--include-payload"
+            )
+            assert inspected.returncode == 0, inspected.stderr
+            detail = json.loads(inspected.stdout)
+            assert detail["memory"]["reference"] == {"namespace": "orders", "id": plan.ref.id}
+            assert detail["memory"]["content"] == {"route_to": "A"}
+            assert detail["memory"]["state"] == "supported"
+
+            captured = cli("snapshot", str(path), "--out", str(target))
+            assert captured.returncode == 0, captured.stderr
+            artifact = json.loads(captured.stdout)
+            assert target.is_file()
+            assert artifact["sha256"] == hashlib.sha256(target.read_bytes()).hexdigest()
+
+            if change == "replace":
+                writer.observe("owner", {"team": "B"}, source="catalog/2", replaces=fact.ref)
+                assert reader.recall("owner").content == {"team": "B"}
+            else:
+                writer.retract(fact.ref, reason="owner no longer verified")
+                with pytest.raises(UnsupportedMemory):
+                    reader.recall("owner")
+            with pytest.raises(UnsupportedMemory):
+                reader.recall("plan")
+            assert reader.get(plan.ref).state is State.INVALIDATED
+
+    with MemoryStore(path, namespace="orders", read_only=True, require_existing=True) as reader:
+        with pytest.raises(UnsupportedMemory):
+            reader.recall("plan")
+        assert reader.get(plan.ref).content == {"route_to": "A"}
+    inspected = cli("inspect", str(path), "--namespace", "orders", "--id", plan.ref.id)
+    assert inspected.returncode == 0, inspected.stderr
+    detail = json.loads(inspected.stdout)
+    assert detail["memory"]["reference"] == {"namespace": "orders", "id": plan.ref.id}
+    assert detail["memory"]["state"] == "invalidated"
+    assert "content" not in detail["memory"]
+
+    with MemoryStore(target, namespace="orders", read_only=True, require_existing=True) as archive:
+        assert archive.get(fact.ref) == fact
+        assert archive.get(plan.ref) == plan
+        assert archive.explain(plan.ref).satisfied_supports == ((fact.ref,),)
+        assert archive.snapshot_info is not None
+        with pytest.raises(SnapshotUsageError):
+            archive.recall("plan")
+    inspected = cli(
+        "inspect", str(target), "--namespace", "orders", "--id", plan.ref.id, "--include-payload"
+    )
+    assert inspected.returncode == 0, inspected.stderr
+    detail = json.loads(inspected.stdout)
+    assert detail["snapshot"]["inspection_only"] is True
+    assert detail["memory"]["reference"] == {"namespace": "orders", "id": plan.ref.id}
+    assert detail["memory"]["state"] == "supported"
+    assert detail["memory"]["content"] == {"route_to": "A"}
+    for decoded in decoded_paths:
+        for suffix in ("", "-wal", "-shm", "-journal"):
+            assert not Path(f"{decoded}{suffix}").exists(), f"Unintended decoded path: {decoded}"
 
 
 def test_require_existing_and_read_only_never_bootstrap_missing_or_empty_files(
