@@ -85,3 +85,25 @@ Reports omit random memory IDs and wall-clock timestamps.
 Changes to the fixture's world, proof assumptions, policy inputs, task unit, or
 oracle require a new laboratory version. A different schedule must not be
 presented as the same comparison with improved results.
+
+## Measure a local SQLite retraction
+
+Separate from the versioned lab, run `uv run python examples/benchmark_invalidation.py`
+for a 100-node sample per shape. Request larger runs explicitly, for example
+`uv run python examples/benchmark_invalidation.py --nodes 1000 --samples 3`.
+Each sample seeds a fresh temporary database and retracts evidence key `0`.
+Topology is deterministic; `--seed` controls the synthetic ASCII payload,
+not the graph. The three shapes exercise a chain, successive shared-descendant
+diamonds, and diamonds with an alternative proof from an unaffected branch.
+An incomplete final diamond consists of its available arms.
+
+JSON reports raw elapsed nanoseconds per sample. Seeding excludes database
+opening; retraction includes SQLite reads, writes and commit. Rechecked and
+preserved count visited descendants, not unaffected nodes; the retracted fact
+itself is not an invalidated descendant. Premise edges count clause memberships.
+The separate in-memory full recomputation evaluates every declared clause as
+an alternative conjunction (short-circuiting where possible); the subsequent
+comparison of every persisted lifecycle state is untimed. These are unequal
+workloads, **not a speedup comparison**. Cache state, filesystem and machine
+load affect timings. There is no latency threshold, model call or external
+truth measurement.
