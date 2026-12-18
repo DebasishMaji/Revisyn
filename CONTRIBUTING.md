@@ -99,3 +99,29 @@ batch-consistency tests on Python 3.12, without the optional integration extra,
 under a 10-minute job timeout. That is targeted hosted-runner coverage, not a
 claim about every macOS/Python or filesystem combination. Platform failures
 need evidence, not broad skips or `continue-on-error`.
+
+### Assess Python 3.14 separately
+
+Use **Actions > CI > Run workflow** to request one Ubuntu Python 3.14 job.
+It runs the existing full source suite, compiled graph and wheel exercises;
+the macOS storage job and 3.11-specific downstream typing check do not run
+on dispatch. Push and PR coverage is unchanged. This costs one runner job
+per manual assessment, not an additional job per contribution.
+
+To distinguish SQLite failures from optional integration failures, start in
+a fresh checkout and run:
+
+```sh
+uv run --locked --python 3.14 pytest -q --ignore=tests/test_langgraph.py
+uv run --locked --python 3.14 --extra langgraph pytest -q tests/test_langgraph.py
+uv run --locked --python 3.14 --extra langgraph python examples/langgraph_memory.py
+```
+
+At `2766e39`, the first two commands passed 167 and 20 tests respectively
+on standard CPython 3.14.3, arm64 macOS 27.0.1, SQLite 3.50.4. The lock
+resolved LangGraph 1.2.18, langchain-core 1.7.0 and Pydantic 2.14.1.
+The checkpoint example blocked reuse after the ownership change while
+allowing the independent health check. The core wheel imported without
+LangGraph; the same wheel with the locked extra ran the compiled example.
+This assessment does not establish continuous 3.14 coverage or compatibility
+with free-threaded builds, Windows, or arbitrary filesystems.
